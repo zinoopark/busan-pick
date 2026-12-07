@@ -156,6 +156,18 @@ test("PRD 11장: 시연 시나리오 1~11단계", { tag: "@sol" }, async ({ page
     expect(await chainTokenBalance(addr, jaemoMint)).toBe(EXPECTED.touristAllocated);
   });
 
+  await test.step("값의 흐름: 이재모피자 캔들은 상장 10,000원에서 한 달 뒤 매수로 오른 값까지(체인 기록 그대로)", async () => {
+    await page.goto("/invest/market/jaemo");
+    const main = page.locator("main");
+    await expect(page.getByRole("img", { name: "캔들 차트" }).locator("canvas").first()).toBeVisible();
+    await expect(main).toContainText(/풀 거래 [\d,]+건으로 만든 캔들/);
+    const text = (await main.innerText()).replace(/\s+/g, " ");
+    const now = Number(/지금 값 ([\d,]+)\s*원/.exec(text)![1].replaceAll(",", ""));
+    const close = Number(/종가 ([\d,]+)/.exec(text)![1].replaceAll(",", ""));
+    expect(close).toBe(now);
+    expect(Math.abs(close - EXPECTED.priceAfterBoost)).toBeLessThan(EXPECTED.priceAfterBoost * 0.002);
+  });
+
   await test.step("PRD 5.7: 화면에 나온 모든 검증 기록이 devnet에서 확정", async () => {
     // 충전, 환전, 결제, 청약, 배정, 마켓 거래, 배당이 모두 들어 있다
     expect(new Set(sigs).size).toBeGreaterThanOrEqual(7);
