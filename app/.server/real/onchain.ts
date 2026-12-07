@@ -545,79 +545,103 @@ export async function advanceDemo(s0: SessionRow): Promise<DemoState> {
 
 const rec = (signature: string, label: string) => ({ signature, label });
 
-/** 시연용 지갑 KRW가 모자라면 넉넉히 채운다(KRW는 ops가 찍는다). */
-async function topUpKrw(reg: ChainRegistry, owners: PublicKey[], need: bigint) {
+/** 여러 지갑의 KRW 잔액을 한 번의 RPC로 */
+async function krwBalances(reg: ChainRegistry, owners: PublicKey[]): Promise<bigint[]> {
+  const { withRpc } = await import("./chain/connection");
   const krw = pk(reg.krwMint);
-  const cur = await Promise.all(owners.map((o) => balances(o, [krw]).then((b) => b[0])));
-  const short = owners.filter((_, i) => cur[i] < need);
-  for (const group of chunk(short, 5)) {
-    await sendIxs(group.flatMap((o) => mintToIxs(krw, o, need * 4n)));
-  }
+  const infos = await withRpc((c) => c.getMultipleAccountsInfo(owners.map((o) => ata(krw, o)), "confirmed"));
+  return infos.map((i) => (i && i.data.length >= 72 ? i.data.readBigUInt64LE(64) : 0n));
 }
 
-/** 첫 누름(시나리오 5단계): 제안, 토큰과 청약 계약, 우선 청약 대상, 시연용 지갑의 우선 청약 */
+/** 시연용 지갑 KRW가 모자라면 넉넉히 채운다(KRW는 ops가 찍는다). 대개는 넉넉해서 읽기 한 번으로 끝난다. */
+async function topUpKrw(reg: ChainRegistry, owners: PublicKey[], need: bigint) {
+  const krw = pk(reg.krwMint);
+  const cur = await krwBalances(reg, owners);
+  const short = owners.filter((_, i) => cur[i] < need);
+  await pool(chunk(short, 5), 4, (group) => sendIxs(group.flatMap((o) => mintToIxs(krw, o, need * 4n))));
+}
+
+/** 토큰 계정 여러 개의 잔액을 한 번의 RPC로 */
+async function tokenAccountBalances(accounts: PublicKey[]): Promise<number[]> {
+  const { withRpc } = await import("./chain/connection");
+  const infos = await withRpc((c) => c.getMultipleAccountsInfo(accounts, "confirmed"));
+  return infos.map((i) => (i && i.data.length >= 72 ? Number(i.data.readBigUInt64LE(64)) : 0));
+}
+
+/**
+ * 첫 누름(시나리오 5단계): 제안, 토큰과 청약 계약, 우선 청약 대상, 시연용 지갑의 우선 청약.
+ * 왕복 2번: ① 토큰 만들기 + ITO 공고 + 관광객 우선 대상(한 거래) ② 시연용 지갑 3개씩 [우선 대상 + 청약](병렬)
+ */
 async function step1(s: SessionRow, reg: ChainRegistry) {
   const db = getDb();
-  const p = new Progress(s.id, 6);
+  const p = new Progress(s.id, 4);
   const demo = reg.wallets.demo.map(walletKeypair);
+  const subscribers = demo.slice(0, JAEMO.priorityPlan.length);
   const out: { signature: string; label: string }[] = [];
 
   if (!s.proposedAt) {
     s.proposedAt = new Date();
     await db.update(sessions).set({ proposedAt: s.proposedAt }).where(eq(sessions.id, s.id));
   }
-  await p.tick("시연용 지갑들의 좋아요가 모이는 중");
+  const eligible = await isEligible(s);
+  const tourist = pk(s.walletAddress);
+  await p.tick("시연용 지갑들의 좋아요가 모이고 DB증권이 ITO를 제안하는 중");
 
-  // 토큰(민트 권한은 ITO PDA로) — 한 번만 만든다
+  // 시연용 지갑 KRW 확인은 토큰 만들기와 같이 돌린다
+  const funding = topUpKrw(reg, subscribers.map((k) => k.publicKey), BigInt(Math.max(...JAEMO.priorityPlan) * JAEMO.price));
+
   let mintStr = s.jaemoMint;
   if (!mintStr) {
     const mintKp = Keypair.generate();
-    const { ixs } = await createMintIxs({ name: JAEMO.tokenName, symbol: JAEMO.symbol, decimals: SHARE_DECIMALS, mint: mintKp, handOverTo: P.itoPda(mintKp.publicKey) });
-    const sig = await sendIxs(ixs, [mintKp]);
+    const ito = P.itoPda(mintKp.publicKey);
+    const { ixs } = await createMintIxs({ name: JAEMO.tokenName, symbol: JAEMO.symbol, decimals: SHARE_DECIMALS, mint: mintKp, handOverTo: ito });
+    const create = await P.ixCreateIto({
+      shareMint: mintKp.publicKey,
+      shop: pk(reg.wallets.shops.jaemo.address),
+      lpProvider: pk(reg.wallets.dbsec.address),
+      price: JAEMO.price,
+      offerQty: JAEMO.offerQty,
+      priorityQty: JAEMO.priorityQty,
+      liquidityQty: JAEMO.liquidityQty,
+      minRaiseBps: JAEMO.minRaiseBps,
+    });
+    const grantTourist = eligible ? [await P.ixGrantPriority(mintKp.publicKey, tourist)] : [];
+    const sig = await sendIxs([...ixs, create, ...grantTourist], [mintKp]);
     mintStr = mintKp.publicKey.toBase58();
     s.jaemoMint = mintStr;
-    await db.update(sessions).set({ jaemoMint: mintStr, jaemoIto: P.itoPda(mintKp.publicKey).toBase58() }).where(eq(sessions.id, s.id));
-    out.push(rec(sig, "토큰 만들기"));
+    await db.update(sessions).set({ jaemoMint: mintStr, jaemoIto: ito.toBase58() }).where(eq(sessions.id, s.id));
+    out.push(rec(sig, "토큰 만들기·ITO 공고"));
+  } else if (eligible) {
+    // 앞선 시도에서 토큰과 공고는 만들어졌다: 관광객 우선 대상만 확인(이미 있으면 건너뜀)
+    await job(s, "grant:tourist", async () => sendIxs([await P.ixGrantPriority(pk(mintStr!), tourist)]));
   }
   const mint = pk(mintStr);
-  await p.tick("DB증권이 ITO를 제안하는 중");
-
-  const shop = pk(reg.wallets.shops.jaemo.address);
-  const lp = pk(reg.wallets.dbsec.address);
-  const created = await job(s, "create_ito", async () =>
-    sendIxs([
-      await P.ixCreateIto({ shareMint: mint, shop, lpProvider: lp, price: JAEMO.price, offerQty: JAEMO.offerQty, priorityQty: JAEMO.priorityQty, liquidityQty: JAEMO.liquidityQty, minRaiseBps: JAEMO.minRaiseBps }),
-    ]),
-  );
-  if (created) out.push(rec(created, "ITO 공고"));
-  await p.tick("우선 청약 대상을 정하는 중");
-
-  const grantees = [...demo.slice(0, JAEMO.priorityPlan.length).map((k) => k.publicKey)];
-  if (await isEligible(s)) grantees.push(pk(s.walletAddress));
-  await pool(chunk(grantees, 5), 3, async (group, i) =>
-    job(s, `grant:${i}`, async () => sendIxs(await Promise.all(group.map((w) => P.ixGrantPriority(mint, w))))),
-  );
-  await p.tick("시연용 지갑의 KRW를 준비하는 중");
-
-  const subscribers = demo.slice(0, JAEMO.priorityPlan.length);
-  await topUpKrw(reg, subscribers.map((k) => k.publicKey), BigInt(Math.max(...JAEMO.priorityPlan) * JAEMO.price));
+  await funding;
   await p.tick("시연용 지갑이 우선 청약하는 중");
 
-  const sigs = await pool(chunk(subscribers.map((k, i) => ({ k, qty: JAEMO.priorityPlan[i], i })), 3), 3, async (group) =>
-    job(s, `sub:p:${group[0].i}`, async () =>
-      sendIxs(await Promise.all(group.map((g) => P.ixSubscribe(mint, g.k.publicKey, g.qty, P.PHASE.priority))), group.map((g) => g.k)),
-    ),
+  const groups = chunk(subscribers.map((k, i) => ({ k, qty: JAEMO.priorityPlan[i], i })), 3);
+  const sigs = await pool(groups, 4, async (group) =>
+    job(s, `pri:${group[0].i}`, async () => {
+      const ixs = [];
+      for (const g of group) {
+        ixs.push(await P.ixGrantPriority(mint, g.k.publicKey));
+        ixs.push(await P.ixSubscribe(mint, g.k.publicKey, g.qty, P.PHASE.priority));
+      }
+      return sendIxs(ixs, group.map((g) => g.k));
+    }),
   );
   sigs.filter(Boolean).forEach((sig) => out.push(rec(sig, "시연용 지갑 우선 청약")));
   await p.tick("우선 청약 알림을 보내는 중");
   return out;
 }
 
-/** 둘째 누름(7단계): 우선 청약 마감, 일반 청약, 시연용 지갑이 남은 물량을 딱 맞게 */
+/** 둘째 누름(7단계): 우선 청약 마감 → 시연용 지갑이 남은 물량을 딱 맞게. 왕복 2번 */
 async function step2(s: SessionRow, reg: ChainRegistry) {
   const p = new Progress(s.id, 3);
   const mint = pk(s.jaemoMint!);
   const out: { signature: string; label: string }[] = [];
+  const demo = reg.wallets.demo.map(walletKeypair);
+  const funding = topUpKrw(reg, demo.map((k) => k.publicKey), BigInt(Math.ceil(JAEMO.offerQty / demo.length) * JAEMO.price));
   const adv = await job(s, "advance", async () => sendIxs([await P.ixAdvance(mint)]));
   if (adv) out.push(rec(adv, "우선 청약 마감"));
   await p.tick("일반 청약을 여는 중");
@@ -625,14 +649,13 @@ async function step2(s: SessionRow, reg: ChainRegistry) {
   const ito = await P.fetchIto(mint);
   if (!ito) throw new Error("ITO를 읽지 못했어요");
   const remaining = ito.generalCap - ito.generalRequested;
-  const demo = reg.wallets.demo.map(walletKeypair);
   const base = Math.floor(remaining / demo.length);
   const plan = demo.map((k, i) => ({ k, i, qty: i === demo.length - 1 ? remaining - base * (demo.length - 1) : base })).filter((x) => x.qty > 0);
-  await topUpKrw(reg, plan.map((x) => x.k.publicKey), BigInt(Math.max(...plan.map((x) => x.qty)) * JAEMO.price));
+  await funding;
   await p.tick("시연용 지갑이 일반 청약하는 중");
 
-  const sigs = await pool(chunk(plan, 3), 3, async (group) =>
-    job(s, `sub:g:${group[0].i}`, async () =>
+  const sigs = await pool(chunk(plan, 4), 4, async (group) =>
+    job(s, `gen:${group[0].i}`, async () =>
       sendIxs(await Promise.all(group.map((g) => P.ixSubscribe(mint, g.k.publicKey, g.qty, P.PHASE.general))), group.map((g) => g.k)),
     ),
   );
@@ -641,28 +664,27 @@ async function step2(s: SessionRow, reg: ChainRegistry) {
   return out;
 }
 
-/** 셋째 누름(8단계): 마감, 배정(발행과 환불), 상장(대금 나누기와 풀) */
+/** 셋째 누름(8단계): 마감 → 배정(발행과 환불, 5개씩 병렬) → 대금 나누기와 풀(한 거래). 왕복 3번 */
 async function step3(s: SessionRow, reg: ChainRegistry) {
   const db = getDb();
-  const p = new Progress(s.id, 5);
+  const p = new Progress(s.id, 4);
   const mint = pk(s.jaemoMint!);
   const out: { signature: string; label: string }[] = [];
   const adv = await job(s, "advance", async () => sendIxs([await P.ixAdvance(mint)]));
   if (adv) out.push(rec(adv, "청약 마감"));
-  await p.tick("배정하는 중");
+  await p.tick("배정하고 토큰을 발행하는 중");
 
   const tourist = pk(s.walletAddress);
   const owners = [tourist, ...reg.wallets.demo.map((w) => pk(w.address))];
-  const subs = await P.fetchSubs(mint, owners);
+  const [subs, ito] = await Promise.all([P.fetchSubs(mint, owners), P.fetchIto(mint)]);
   const work: { owner: PublicKey; phase: P.PhaseNum; key: string }[] = [];
   owners.forEach((o, i) =>
     subs[i].forEach((sub, ph) => {
       if (sub && !sub.settled) work.push({ owner: o, phase: ph as P.PhaseNum, key: `${o.toBase58()}:${ph}` });
     }),
   );
-  const ito = await P.fetchIto(mint);
   const settleSigs = new Map<string, string>();
-  await pool(chunk(work, 3), 3, async (group) => {
+  await pool(chunk(work, 5), 6, async (group) => {
     const sig = await job(s, `settle:${group[0].key}`, async () =>
       sendIxs([
         ...group.map((g) => ensureAtaIx(mint, g.owner)),
@@ -671,86 +693,93 @@ async function step3(s: SessionRow, reg: ChainRegistry) {
     );
     if (sig) group.forEach((g) => settleSigs.set(g.key, sig));
   });
-  await p.tick("토큰을 발행하고 남은 청약금을 돌려주는 중");
+  await p.tick("남은 청약금을 돌려주고 대금을 나누는 중");
 
   // 관광객의 배정 기록
+  const price = ito?.priceKrw ?? JAEMO.price;
   const [mine] = await P.fetchSubs(mint, [tourist]);
   for (const [ph, sub] of mine.entries()) {
     if (!sub) continue;
     const sig = settleSigs.get(`${tourist.toBase58()}:${ph}`);
     if (!sig) continue;
-    const period = ph === 0 ? "priority" : "general";
     await db.insert(txs).values({
       sessionId: s.id,
       kind: "allocate",
       label: "배정",
       signature: sig,
-      meta: { itoId: "jaemo", period, allocated: sub.allocated, refunded: (sub.requested - sub.allocated) * (ito?.priceKrw ?? JAEMO.price), price: ito?.priceKrw ?? JAEMO.price },
+      meta: { itoId: "jaemo", period: ph === 0 ? "priority" : "general", allocated: sub.allocated, refunded: (sub.requested - sub.allocated) * price, price },
     });
   }
   if (settleSigs.size) out.push(rec([...settleSigs.values()][0], "배정·발행"));
 
+  // 대금 나누기(가게가 DB증권에 유동성 몫을 빌려줌) + DB증권이 풀에 넣어 상장 — 한 거래
   const shop = pk(reg.wallets.shops.jaemo.address);
   const dbsec = walletKeypair(reg.wallets.dbsec);
-  const listed = await job(s, "list", async () =>
-    sendIxs([ensureAtaIx(mint, dbsec.publicKey), ensureAtaIx(pk(reg.krwMint), dbsec.publicKey), ensureAtaIx(pk(reg.krwMint), shop), await P.ixList(mint, dbsec.publicKey, shop)]),
+  const krw = pk(reg.krwMint);
+  const listed = await job(s, "list+pool", async () =>
+    sendIxs(
+      [
+        ensureAtaIx(mint, dbsec.publicKey),
+        ensureAtaIx(krw, dbsec.publicKey),
+        ensureAtaIx(krw, shop),
+        await P.ixList(mint, dbsec.publicKey, shop),
+        await P.ixCreatePool(mint, dbsec.publicKey, JAEMO.liquidityQty, JAEMO.liquidityQty * price),
+      ],
+      [dbsec],
+    ),
   );
-  if (listed) out.push(rec(listed, "대금 나누기(가게가 DB증권에 유동성 몫 대여)"));
-  await p.tick("DB증권이 풀에 유동성을 넣는 중");
-
-  const pooled = await job(s, "create_pool", async () =>
-    sendIxs([await P.ixCreatePool(mint, dbsec.publicKey, JAEMO.liquidityQty, JAEMO.liquidityQty * JAEMO.price)], [dbsec]),
-  );
-  if (pooled) out.push(rec(pooled, "마켓 상장(풀)"));
+  if (listed) out.push(rec(listed, "대금 나누기·마켓 상장(DB증권이 가게에게서 빌린 유동성으로)"));
   await db.update(sessions).set({ jaemoPool: P.poolPda(mint).toBase58() }).where(eq(sessions.id, s.id));
   await p.tick("상장했어요");
   return out;
 }
 
-/** 넷째 누름(10단계): 한 달 뒤. 시연용 지갑이 사서 값이 오르고, 배당 1,000만 원 */
+/** 넷째 누름(10단계): 한 달 뒤. 시연용 지갑 매수 + 배당 선언(병렬) → 배당 지급(5개씩 병렬). 왕복 2번 */
 async function step4(s: SessionRow, reg: ChainRegistry) {
   const db = getDb();
-  const p = new Progress(s.id, 4);
+  const p = new Progress(s.id, 3);
   const mint = pk(s.jaemoMint!);
   const krwMint = pk(reg.krwMint);
   const out: { signature: string; label: string }[] = [];
   const buyers = reg.wallets.demo.slice(5, 5 + JAEMO.boostBuys.length).map(walletKeypair);
-  await topUpKrw(reg, buyers.map((k) => k.publicKey), 10_000_000n);
-  await p.tick("한 달 동안 사람들이 이재모피자 토큰을 사는 중");
-
-  const buySigs = await pool(buyers, 5, async (k, i) =>
-    job(s, `boost:${i}`, async () =>
-      sendIxs(
-        [ensureAtaIx(mint, k.publicKey), await P.ixSwap({ shareMint: mint, user: k.publicKey, krwToShare: true, exactOut: true, amount: JAEMO.boostBuys[i], limit: 50_000_000 })],
-        [k],
-      ),
-    ),
-  );
-  buySigs.filter(Boolean).forEach((sig) => out.push(rec(sig, "시연용 지갑 매수")));
-  await p.tick("가게가 배당금을 내는 중");
-
   const shop = walletKeypair(reg.wallets.shops.jaemo);
   const supplyNeed = BigInt((JAEMO.offerQty + JAEMO.liquidityQty) * JAEMO.dividendPerToken);
-  const [shopKrw] = await balances(shop.publicKey, [krwMint]);
-  if (shopKrw < supplyNeed) await sendIxs(mintToIxs(krwMint, shop.publicKey, supplyNeed));
-  const declared = await job(s, "declare", async () =>
-    sendIxs([await P.ixDeclareDividend(mint, shop.publicKey, 1, JAEMO.dividendPerToken)], [shop]),
-  );
+  const [shopKrw] = await krwBalances(reg, [shop.publicKey]);
+  await Promise.all([
+    topUpKrw(reg, buyers.map((k) => k.publicKey), 30_000_000n),
+    shopKrw < supplyNeed ? sendIxs(mintToIxs(krwMint, shop.publicKey, supplyNeed)) : Promise.resolve(""),
+  ]);
+  await p.tick("한 달 동안 사람들이 이재모피자 토큰을 사는 중, 가게가 배당금을 내는 중");
+
+  // 매수(값이 오른다)와 배당 선언(발행량 × 100원을 계약에 넣음)은 서로 기다릴 필요가 없다
+  const [buySigs, declared] = await Promise.all([
+    pool(buyers, 5, async (k, i) =>
+      job(s, `boost:${i}`, async () =>
+        sendIxs(
+          [ensureAtaIx(mint, k.publicKey), await P.ixSwap({ shareMint: mint, user: k.publicKey, krwToShare: true, exactOut: true, amount: JAEMO.boostBuys[i], limit: 50_000_000 })],
+          [k],
+        ),
+      ),
+    ),
+    job(s, "declare", async () => sendIxs([await P.ixDeclareDividend(mint, shop.publicKey, 1, JAEMO.dividendPerToken)], [shop])),
+  ]);
+  buySigs.filter(Boolean).forEach((sig) => out.push(rec(sig, "시연용 지갑 매수")));
   if (declared) out.push(rec(declared, "배당 선언(1,000만 원)"));
   await p.tick("계약이 보유 수량대로 배당을 나누는 중");
 
+  // 지급은 매수가 끝난 뒤의 보유 수량으로(풀에 든 몫은 유동성 공급자 DB증권에게)
   const dbsec = pk(reg.wallets.dbsec.address);
   const tourist = pk(s.walletAddress);
   const holderOwners = [tourist, ...reg.wallets.demo.map((w) => pk(w.address)), dbsec];
   const shareAccounts = holderOwners.map((o) => ata(mint, o));
   const vault = P.poolShareVault(mint);
-  const bals = await Promise.all([...shareAccounts, vault].map((a) => balanceOfTokenAccount(a)));
+  const bals = await tokenAccountBalances([...shareAccounts, vault]);
   const payouts = [
     ...holderOwners.map((o, i) => ({ holderShare: shareAccounts[i], recipientKrw: ata(krwMint, o), viaPool: false, bal: bals[i], owner: o })),
     { holderShare: vault, recipientKrw: ata(krwMint, dbsec), viaPool: true, bal: bals[bals.length - 1], owner: dbsec },
   ].filter((x) => x.bal > 0);
   let touristSig = "";
-  await pool(chunk(payouts, 4), 3, async (group, gi) => {
+  await pool(chunk(payouts, 5), 4, async (group, gi) => {
     const sig = await job(s, `pay:${gi}`, async () =>
       sendIxs([
         ...group.map((g) => ensureAtaIx(krwMint, g.owner)),
@@ -767,10 +796,3 @@ async function step4(s: SessionRow, reg: ChainRegistry) {
   await p.tick("배당을 나눴어요");
   return out;
 }
-
-async function balanceOfTokenAccount(account: PublicKey): Promise<number> {
-  const { withRpc } = await import("./chain/connection");
-  const info = await withRpc((c) => c.getAccountInfo(account, "confirmed"));
-  return info && info.data.length >= 72 ? Number(info.data.readBigUInt64LE(64)) : 0;
-}
-

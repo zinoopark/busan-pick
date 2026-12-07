@@ -95,7 +95,7 @@ async function confirm(c: Connection, signature: string, lastValidBlockHeight: n
       if (height > lastValidBlockHeight) throw new Error(`거래 만료 ${signature}`);
       await c.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
     }
-    await sleep(500);
+    await sleep(300);
   }
 }
 
