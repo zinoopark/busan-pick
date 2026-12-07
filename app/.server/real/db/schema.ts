@@ -1,0 +1,102 @@
+// Neon Postgres 스키마 (Drizzle). docs/DECISIONS.md "데이터".
+import {
+  boolean,
+  doublePrecision,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+/** 흉내 로그인 참가자. id는 쿠키에 든다. */
+export const viewers = pgTable("viewers", {
+  id: text("id").primaryKey(),
+  verified: boolean("verified").notNull().default(false),
+  currentSessionId: text("current_session_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type RunningState = { label: string; done: number; total: number };
+export type TxRecord = { signature: string; label: string };
+
+/** 시연 회차: 관광객 지갑 하나 + 그 사람만의 이재모피자 ITO 회차 */
+export const sessions = pgTable("sessions", {
+  id: text("id").primaryKey(),
+  viewerId: text("viewer_id").notNull(),
+  walletAddress: text("wallet_address").notNull(),
+  walletSecretEnc: text("wallet_secret_enc").notNull(), // AES-256-GCM
+  step: integer("step").notNull().default(0), // 0~4 (app/lib/types.ts DemoStep)
+  running: jsonb("running").$type<RunningState | null>(),
+  runningSince: timestamp("running_since", { withTimezone: true }),
+  lastTxs: jsonb("last_txs").$type<TxRecord[]>().notNull().default([]),
+  // 이재모피자 회차의 온체인 주소(5단계, 8단계에 채워진다)
+  jaemoMint: text("jaemo_mint"),
+  jaemoIto: text("jaemo_ito"),
+  jaemoPool: text("jaemo_pool"),
+  proposedAt: timestamp("proposed_at", { withTimezone: true }), // DB증권이 ITO를 제안한 때(첫 누름)
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** [다음 단계로]가 보내는 거래 하나하나. 실패하면 이어서 돌기 위해 적는다. */
+export const stepJobs = pgTable(
+  "step_jobs",
+  {
+    id: serial("id").primaryKey(),
+    sessionId: text("session_id").notNull(),
+    step: integer("step").notNull(),
+    key: text("key").notNull(), // 예: "subscribe:priority:demo3"
+    status: text("status").notNull().default("pending"), // pending | confirmed | failed
+    signature: text("signature"),
+    error: text("error"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("step_jobs_unique").on(t.sessionId, t.step, t.key)],
+);
+
+/** 앱에 등록된 가게(카카오 장소). 처음 좋아요를 받거나 시드에서 등록된다. */
+export const places = pgTable("places", {
+  id: text("id").primaryKey(), // 카카오 장소 ID
+  name: text("name").notNull(),
+  category: text("category").notNull().default(""),
+  address: text("address").notNull().default(""),
+  roadAddress: text("road_address"),
+  phone: text("phone"),
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
+  placeUrl: text("place_url"),
+  baseLikes: integer("base_likes").notNull().default(0), // 시드: 다른 관광객의 좋아요
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** 좋아요: 시연 회차(지갑)마다 가게당 한 번. 누른 때는 우선 청약 대상을 가린다(PRD 7.2). */
+export const likes = pgTable(
+  "likes",
+  {
+    placeId: text("place_id").notNull(),
+    sessionId: text("session_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.placeId, t.sessionId] })],
+);
+
+/** 화면에 보일 거래 기록과 산 값 계산의 근거 */
+export const txs = pgTable("txs", {
+  id: serial("id").primaryKey(),
+  sessionId: text("session_id"), // 공유 거래(시드)는 null
+  kind: text("kind").notNull(), // topup | exchange | pay | subscribe | allocate | refund | trade | dividend | seed
+  label: text("label").notNull(),
+  signature: text("signature").notNull(),
+  meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** 시드가 만든 온체인 주소와 시연용 지갑(비밀키는 암호화) */
+export const registry = pgTable("registry", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
