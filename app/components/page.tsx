@@ -1,7 +1,21 @@
 // 화면을 짜는 기본 틀: 본문 여백, 구역 제목, 아래 고정 버튼 자리, 항목-값 목록, 결과 화면, 빈 화면.
 import { Check, type LucideIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { cn } from "~/lib/utils";
+
+/** 나타날 때 화면 안으로 스크롤한다(거래 결과와 "검증 기록 보기"가 아래 탭에 가리지 않게). */
+export function Reveal({ children, className, ...props }: React.ComponentProps<"div">) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, []);
+  return (
+    <div ref={ref} className={cn("scroll-mt-28 scroll-mb-40", className)} {...props}>
+      {children}
+    </div>
+  );
+}
 
 /** 화면 본문. 좌우 20px */
 export function Page({ children, className }: { children: React.ReactNode; className?: string }) {

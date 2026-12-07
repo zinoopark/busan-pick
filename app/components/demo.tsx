@@ -6,16 +6,10 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useLocation } from "react-router";
 import { toast } from "sonner";
 
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from "~/components/ui/drawer";
 import type { DemoProgress, DemoState } from "~/lib/types";
 import { cn } from "~/lib/utils";
 
+import { BottomSheet } from "./bottom-sheet";
 import { CTAButton } from "./buttons";
 import { ProgressBar } from "./status";
 import { TxList } from "./tx";
@@ -164,27 +158,16 @@ export function DemoProvider({ state, children }: { state: DemoState; children: 
   return (
     <DemoContext.Provider value={{ state: shown, busy, open: () => setOpen(true) }}>
       {children}
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent className="mx-auto w-full max-w-[430px]">
-          <DrawerHeader className="flex flex-row items-center gap-2 px-5 pt-3 pb-1 text-left">
-            <DrawerTitle className="text-[18px] font-bold">시연 조작</DrawerTitle>
-            <DemoTag />
-            <DrawerDescription className="sr-only">
-              시연 단계를 넘기거나 처음으로 되돌려요.
-            </DrawerDescription>
-          </DrawerHeader>
-          <div className="overflow-y-auto px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            <DemoSheetContent
-              state={shown}
-              busy={busy}
-              error={error}
-              onAdvance={onAdvance}
-              onReset={onReset}
-              onNavigate={() => setOpen(false)}
-            />
-          </div>
-        </DrawerContent>
-      </Drawer>
+      <BottomSheet open={open} onOpenChange={setOpen} title="시연 조작" titleAside={<DemoTag />}>
+        <DemoSheetContent
+          state={shown}
+          busy={busy}
+          error={error}
+          onAdvance={onAdvance}
+          onReset={onReset}
+          onNavigate={() => setOpen(false)}
+        />
+      </BottomSheet>
     </DemoContext.Provider>
   );
 }

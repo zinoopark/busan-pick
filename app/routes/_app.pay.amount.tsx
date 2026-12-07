@@ -83,8 +83,8 @@ export default function PayAmount({ loaderData, actionData }: Route.ComponentPro
         <div className="rounded-xl bg-surface p-4">
           <p className="text-[13px] font-medium text-muted-foreground">받는 곳</p>
           <p className="mt-1 text-[20px] font-bold tracking-tight">{target.shopName}</p>
-          <p className="mt-0.5 font-mono text-[12px] text-muted-foreground">
-            가게 지갑 {shortAddress(target.shopWallet)}
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            가게 지갑 <span className="font-mono">{shortAddress(target.shopWallet)}</span>
           </p>
         </div>
 

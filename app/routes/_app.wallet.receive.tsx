@@ -8,7 +8,7 @@ import { AppBar } from "~/components/app-bar";
 import { CTAButton } from "~/components/buttons";
 import { DemoActionButton } from "~/components/demo";
 import { formatUSDC } from "~/components/format";
-import { Page } from "~/components/page";
+import { Page, Reveal } from "~/components/page";
 import { QrCode } from "~/components/qr";
 import { TxLink, TxPending } from "~/components/tx";
 import type { ActionResult } from "~/lib/types";
@@ -72,9 +72,13 @@ export default function Receive({ loaderData }: Route.ComponentProps) {
           <DemoActionButton type="submit" loading={busy}>
             시연용 충전 (500 USDC)
           </DemoActionButton>
-          {busy && <TxPending variant="card" />}
+          {busy && (
+            <Reveal>
+              <TxPending variant="card" />
+            </Reveal>
+          )}
           {result && result.ok && (
-            <div role="status" className="flex flex-col gap-2 rounded-xl bg-brand-soft p-4">
+            <Reveal role="status" className="flex flex-col gap-2 rounded-xl bg-brand-soft p-4">
               <p className="flex items-center gap-2 text-[15px] font-bold">
                 <CircleCheck aria-hidden className="size-5 text-brand" />
                 500 USDC가 들어왔어요
@@ -83,7 +87,7 @@ export default function Receive({ loaderData }: Route.ComponentProps) {
                 <span className="num text-[13px] text-muted-foreground">지금 {formatUSDC(wallet.usdc)}</span>
                 {result.txs[0] && <TxLink tx={result.txs[0]} />}
               </div>
-            </div>
+            </Reveal>
           )}
           {result && !result.ok && (
             <p role="alert" className="text-[13px] font-medium text-destructive">

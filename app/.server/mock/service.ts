@@ -943,7 +943,7 @@ export function createMockService(): BusanPickService {
           name: m.name,
           kind: m.kind,
           qty: pos.qty,
-          avgCost: Math.round(avg),
+          avgCost: avg, // 반올림하지 않는다(화면이 평균 × 수량으로 산 값 합계를 보인다)
           price,
           value: price * pos.qty,
           returnPct: round1(((price - avg) / avg) * 100),

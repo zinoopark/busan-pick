@@ -26,7 +26,7 @@ export function AppBar({
   return (
     <header
       className={cn(
-        "z-30 flex h-14 shrink-0 items-center gap-1 bg-background/95 px-2 backdrop-blur-sm",
+        "z-30 flex h-14 shrink-0 items-center gap-1 bg-background px-2",
         sticky && "sticky top-(--banner-h)",
         className,
       )}

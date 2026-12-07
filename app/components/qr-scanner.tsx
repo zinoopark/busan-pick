@@ -10,10 +10,20 @@ type Status =
   | { kind: "scanning" }
   | { kind: "unavailable"; reason: string };
 
-function reasonOf(error: unknown): string {
+const DENIED = "카메라 권한이 꺼져 있어요. 브라우저 설정에서 카메라를 허용해 주세요.";
+
+async function reasonOf(error: unknown): Promise<string> {
+  // qr-scanner는 권한 거부도 "Camera not found."로 바꿔 던지므로 권한 상태를 따로 본다
+  try {
+    const status = await navigator.permissions.query({ name: "camera" as PermissionName });
+    if (status.state === "denied") return DENIED;
+  } catch {
+    // permissions API가 없는 브라우저
+  }
   const text = String((error as { name?: string })?.name ?? error);
-  if (/NotAllowed|Permission/i.test(text)) return "카메라 권한이 꺼져 있어요. 브라우저 설정에서 카메라를 허용해 주세요.";
-  if (/NotFound|no camera|Camera not found/i.test(text)) return "이 기기에서 카메라를 찾지 못했어요.";
+  if (/NotAllowed|Permission/i.test(text)) return DENIED;
+  if (/NotFound|no camera|Camera not found/i.test(text))
+    return "카메라를 찾지 못했거나 권한이 없어요. 카메라 권한을 허용했는지 확인해 주세요.";
   if (/NotReadable|TrackStart/i.test(text)) return "다른 앱이 카메라를 쓰고 있어요.";
   return "카메라를 켜지 못했어요.";
 }
@@ -66,7 +76,8 @@ export function QrCameraScanner({
         await instance.start();
         if (!cancelled) setStatus({ kind: "scanning" });
       } catch (error) {
-        if (!cancelled) setStatus({ kind: "unavailable", reason: reasonOf(error) });
+        const reason = await reasonOf(error);
+        if (!cancelled) setStatus({ kind: "unavailable", reason });
       }
     })();
 

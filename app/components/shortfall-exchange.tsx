@@ -72,7 +72,9 @@ export function ShortfallExchange({
           <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <CircleCheck aria-hidden className="size-4 text-brand" />
-              <span className="num">{formatKRW(result.received)}</span>으로 바꿨어요
+              <span>
+                <span className="num">{formatKRW(result.received)}</span>으로 바꿨어요
+              </span>
             </span>
             {result.txs[0] && <TxLink tx={result.txs[0]} />}
           </div>

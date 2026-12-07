@@ -107,7 +107,11 @@ function HoldingCard({ holding: h }: { holding: Holding }) {
         className="mt-2"
         items={[
           { label: "보유", value: formatQty(h.qty) },
-          { label: "산 값", value: formatKRW(h.avgCost * h.qty), sub: `1개 평균 ${formatKRW(h.avgCost)}` },
+          {
+            label: "산 값",
+            value: formatKRW(Math.round(h.avgCost * h.qty)),
+            sub: `1개 평균 ${formatKRW(h.avgCost)}`,
+          },
           {
             label: "지금 값",
             value: (

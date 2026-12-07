@@ -10,7 +10,7 @@ import { AppBar } from "~/components/app-bar";
 import { CTAButton } from "~/components/buttons";
 import { CountUp } from "~/components/count-up";
 import { floorUsdc, formatInt, formatKRW, formatUSDC, formatUsdcNumber } from "~/components/format";
-import { BottomCTA, Page } from "~/components/page";
+import { BottomCTA, Page, Reveal } from "~/components/page";
 import { Segmented } from "~/components/segmented";
 import { TxLink, TxPending } from "~/components/tx";
 
@@ -105,16 +105,18 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
           helper={`내 ${from} ${from === "USDC" ? formatUSDC(wallet.usdc) : formatKRW(wallet.krw)}`}
         />
 
-        <div className="relative flex flex-col gap-2 rounded-xl bg-surface p-4">
-          <button
-            type="button"
-            aria-label="환전 방향 바꾸기"
-            onClick={() => switchTo(to)}
-            className="absolute -top-5 left-1/2 flex size-9 -translate-x-1/2 items-center justify-center rounded-full bg-background text-foreground ring-1 ring-border transition-transform active:scale-95"
-          >
-            <ArrowDownUp aria-hidden className="size-4" />
-          </button>
-          <span className="text-[14px] font-medium text-muted-foreground">받을 금액</span>
+        <div className="flex flex-col gap-2 rounded-xl bg-surface p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-medium text-muted-foreground">받을 금액</span>
+            <button
+              type="button"
+              onClick={() => switchTo(to)}
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground ring-1 ring-border transition-transform active:scale-95"
+            >
+              <ArrowDownUp aria-hidden className="size-3.5" />
+              방향 바꾸기
+            </button>
+          </div>
           <span className="num text-[26px] font-bold tracking-tight">
             {to === "KRW" ? formatInt(preview) : formatUsdcNumber(preview)}
             <span className="ml-1 text-[18px] font-semibold text-foreground/70">
@@ -142,9 +144,13 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
           </div>
         </dl>
 
-        {busy && <TxPending variant="card" label="환전을 기록하는 중이에요" />}
+        {busy && (
+          <Reveal>
+            <TxPending variant="card" label="환전을 기록하는 중이에요" />
+          </Reveal>
+        )}
         {result && result.ok && (
-          <div role="status" className="flex flex-col gap-2 rounded-xl bg-brand-soft p-4">
+          <Reveal role="status" className="flex flex-col gap-2 rounded-xl bg-brand-soft p-4">
             <p className="flex items-center gap-2 text-[15px] font-bold">
               <CircleCheck aria-hidden className="size-5 shrink-0 text-brand" />
               {result.from === "USDC" ? (
@@ -180,7 +186,7 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
               </span>
               {result.txs[0] && <TxLink tx={result.txs[0]} />}
             </div>
-          </div>
+          </Reveal>
         )}
         {result && !result.ok && (
           <p role="alert" className="text-[13px] font-medium text-destructive">
