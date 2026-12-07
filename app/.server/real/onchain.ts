@@ -183,6 +183,13 @@ function alloc(req: number, totalReq: number, cap: number) {
   return totalReq <= cap ? req : Math.floor((req * cap) / totalReq);
 }
 
+function itoProgressPct(ito: P.ItoAccount): number {
+  // 우선 청약 기간에는 우선 몫 대비, 그 뒤로는 청약 물량 대비(화면 S13과 같은 기준)
+  return ito.phase === P.PHASE.priority
+    ? (ito.priorityRequested / ito.priorityQty) * 100
+    : ((ito.priorityRequested + ito.generalRequested) / ito.offerQty) * 100;
+}
+
 export async function listItos(s: SessionRow): Promise<ItoListItem[]> {
   const reg = await loadRegistry();
   const out: ItoListItem[] = [];
@@ -199,7 +206,7 @@ export async function listItos(s: SessionRow): Promise<ItoListItem[]> {
       category: isJaemo ? JAEMO.category : shop!.category,
       price: ito.priceKrw,
       status: STATUS[ito.phase],
-      progressPct: ((ito.priorityRequested + ito.generalRequested) / ito.offerQty) * 100,
+      progressPct: itoProgressPct(ito),
       eligible: isJaemo ? await isEligible(s) : false,
     });
   }
@@ -262,7 +269,7 @@ export async function getIto(s: SessionRow, itoId: string): Promise<ItoNotice | 
     liquidityMethod: isJaemo ? JAEMO.liquidityMethod : shop!.liquidity ?? "direct",
     minRaisePct: 80,
     status: STATUS[ito.phase],
-    progressPct: ((ito.priorityRequested + ito.generalRequested) / ito.offerQty) * 100,
+    progressPct: itoProgressPct(ito),
     subscribedQty: ito.priorityRequested + ito.generalRequested,
     eligible,
     canSubscribe,
