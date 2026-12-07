@@ -2,11 +2,18 @@
 //   pnpm test:e2e            모든 화면 테스트(iPhone 15 WebKit + Pixel 7 Chromium)
 //   pnpm test:chain          devnet 체인 테스트(토큰 이름, PRD 1.4)
 //   BASE_URL=http://localhost:5173 pnpm test:e2e   로컬 서버에 대고
+//   pnpm test:unit           브라우저 없이 서버 모듈을 LiteSVM(체인) + PGlite(DB)에 대고(tests/support/harness.ts). SOL·네트워크 안 씀
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+// --project=unit만 골랐으면 .env.local과 globalSetup(devnet·Neon을 읽는다) 없이 돈다. 그래서 .env.local이 없어도 된다.
+const selected = process.argv.flatMap((a, i, all) =>
+  a.startsWith("--project=") ? [a.slice("--project=".length)] : a === "--project" ? [all[i + 1] ?? ""] : [],
+);
+const unitOnly = selected.length > 0 && selected.every((p) => p === "unit");
+
+if (!unitOnly && existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 // 테스트는 한 컴퓨터(한 IP)에서 가입·단계를 많이 하므로 남용 막기의 횟수 제한을 건너뛴다(app/.server/limits.ts).
 // 토큰은 서버 비밀값에서 만들어 밖에서는 알 수 없다. SOL 하한은 테스트에도 그대로 걸린다.
@@ -25,7 +32,7 @@ export default defineConfig({
     ["html", { open: "never", outputFolder: "playwright-report" }],
     ["json", { outputFile: "test-results/results.json" }],
   ],
-  globalSetup: "./tests/global-setup.ts",
+  globalSetup: unitOnly ? undefined : "./tests/global-setup.ts",
   use: {
     baseURL: process.env.BASE_URL ?? "https://busanpick.vercel.app",
     locale: "ko-KR",
@@ -63,6 +70,12 @@ export default defineConfig({
     {
       name: "chain",
       testDir: "./tests/chain",
+    },
+    {
+      // 브라우저 없음(page를 쓰지 않는다). 워커마다 하네스 하나: tests/support/harness.ts
+      name: "unit",
+      testDir: "./tests/unit",
+      timeout: 120_000,
     },
   ],
 });
