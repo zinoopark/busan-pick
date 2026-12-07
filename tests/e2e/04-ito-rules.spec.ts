@@ -15,7 +15,7 @@ import {
   walletAddress,
 } from "./helpers";
 
-test("7.2 ITO 제안 전에 좋아요를 누르지 않았으면 우선 청약은 못 하고 일반 청약만 한다 → 넘친 만큼 비례 배정", async ({ page }) => {
+test("7.2 ITO 제안 전에 좋아요를 누르지 않았으면 우선 청약은 못 하고 일반 청약만 한다 → 넘친 만큼 비례 배정", { tag: "@sol" }, async ({ page }) => {
   await signup(page);
   const addr = await walletAddress(page);
   await demoTopUp(page);
@@ -54,7 +54,7 @@ test("7.2 ITO 제안 전에 좋아요를 누르지 않았으면 우선 청약은
   await expectConfirmedOnChain(await txSignatures(page));
 });
 
-test("7.2 우선 청약을 한 사람도 일반 청약 기간에 한 번 더 할 수 있다", async ({ page }) => {
+test("7.2 우선 청약을 한 사람도 일반 청약 기간에 한 번 더 할 수 있다", { tag: "@sol" }, async ({ page }) => {
   await signup(page);
   await demoTopUp(page);
   await exchange(page, "USDC", 300);

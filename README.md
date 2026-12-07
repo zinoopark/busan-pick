@@ -1,41 +1,154 @@
 # 부산픽 (Busan Pick)
 
-부산 블록체인 해커톤 2026 · TRACK 01 Busan RWA 제출용 프로토타입.
+> **관광도시 부산의 자산은 관광객과 로컬 맛집이다.**
 
-부산에 온 관광객이 쓰는 모바일 웹앱. 홈은 스테이블코인 지갑이고, 그 위에 맛집 검색·좋아요, ITO(가게 토큰증권 공모: 우선/일반 청약, 에스크로), STO 발행, AMM 마켓(Uniswap V2 방식), 배당이 얹힌다. 온체인 부분은 솔라나 devnet에서 실제로 돈다.
+부산 블록체인 해커톤 2026 · **TRACK 01 Busan RWA** 제출작
 
-## 기준 문서
+부산에 온 관광객이 쓰는 모바일 웹앱입니다. 홈은 스테이블코인 지갑이고, 그 위에 맛집 좋아요, 가게 토큰증권의 공모(ITO)와 발행(STO), 거래(AMM 마켓), 배당이 얹힙니다. 관광객이 좋아요를 먼저 누른 가게는 ITO에서 먼저 청약할 수 있습니다. 온체인 부분은 **솔라나 시험망(devnet)에서 실제로 돕니다.**
 
-기획 저장소(비공개): https://github.com/youngjinkim-beep/busan_hacker
+*Busan Pick is a mobile web app for tourists in Busan: a stablecoin wallet with restaurant "likes", priority access to restaurant security-token offerings (ITO → STO), a Uniswap-V2-style AMM market and on-chain dividends — all running on Solana devnet.*
 
-- `PRD_프로토타입.md` — 무엇을 만들지, 규칙, 시연 시나리오(11장), 숫자(10장)
-- `와이어프레임.html` — 화면 S01~S21
-
-## 일정
-
-| 시각 | 할 일 |
+| | |
 |---|---|
-| 12/9(수) 12:00 | 코드 멈춤 |
-| 12/9(수) 18:00 | 제출 마감 (이 저장소는 제출 시 공개 전환) |
-| 12/10~14 | 심사위원이 라이브 데모 URL로 직접 시연 |
-| 12/15 | 데모데이 라이브 시연 |
+| 라이브 데모 | **https://busanpick.vercel.app** (폰 브라우저 권장. PC로 열면 가운데에 폰 화면, 옆에 "폰으로 열기" QR) |
+| 데모 영상 | (제출 때 링크) |
+| 네트워크 | Solana **devnet**. 실제 돈과 실제 증권은 오가지 않습니다 |
+| 계약 | [`G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg`](https://explorer.solana.com/address/G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg?cluster=devnet) (Anchor 1.2.2) |
 
-## 구조 (계획)
+> ⚠️ **해커톤 시연용 가상 시나리오입니다.** 시연을 재미있게 하려고 실제로 인기 있는 부산 가게의 이름을 썼지만, 가게들과 관계없는 가상의 시나리오입니다. 앱의 모든 화면 맨 위에도 같은 안내가 있습니다.
+
+---
+
+## 무엇을 하나
+
+1. 여행 전이나 여행 중에 달러 스테이블코인(USDC)을 앱 지갑에 넣고 원화 스테이블코인(KRW)으로 바꿉니다.
+2. 부산의 가게에서 QR을 찍어 KRW로 결제합니다(솔라나 페이 형식 QR).
+3. 다녀온 가게나 검색한 맛집에 좋아요를 누릅니다. 부산의 아무 음식점이나 검색됩니다(카카오 로컬).
+4. 좋아요를 많이 받은 가게에 DB증권이 **ITO**(Initial Traveler Offering: 가게의 토큰증권을 관광객에게 공모)를 제안합니다. **제안 전에 좋아요를 누른 관광객은 청약 물량의 20%를 먼저 청약**합니다(우선 청약). 청약금은 스마트 계약(에스크로)에 맡겨집니다.
+5. 모집이 80% 이상이면 **STO**: 계약이 토큰을 발행해 청약자 지갑에 넣고, 바로 앱의 **마켓**(Uniswap V2 방식 AMM, 수수료 0.3%)에 상장합니다. 80%에 못 미치면 발행을 취소하고 청약금을 모두 돌려줍니다.
+6. 떠날 때 남은 KRW로 좋았던 가게의 토큰이나 묶음 상품을 사거나, USDC로 다시 바꿉니다.
+7. 떠난 뒤에도 토큰을 가지고 있으며 **배당**을 받고, 값이 오르면 팝니다. 배당은 계약이 보유 수량에 비례해 나눠 보냅니다.
+
+관광객은 두 자리에 섭니다. 자산 쪽에서는 관광객의 관심(좋아요)과 소비(결제)가 맛집의 값을 만들고, 투자자 쪽에서는 관광객의 구매력이 그 맛집의 증권을 삽니다.
+
+| 이해관계자 | 얻는 것 |
+|---|---|
+| 관광객(외국인 방문객이 메인) | 부산에서 돈을 편하게 쓰는 길, 좋아한 부산의 것을 떠난 뒤에도 갖는 길 |
+| 부산의 사업자 | 자금을 얻는 새 길, 떠난 뒤에도 이어지는 해외의 손님 |
+| DB증권 | 부산 관광이라는 새 자산의 영역, 해외에서 오는 개인 투자자, 관광객의 돈이 드나드는 결제와 예치 |
+| 부산시 | 관광객이 떠난 뒤에도 부산과 이어져 있는 것, 다시 올 까닭 |
+| 해외의 투자자 | 부산의 것에 투자하는 길 |
+| 솔라나 생태계 | 관광 결제와 토큰증권이라는 쓰임새 |
+
+## 혼자 해 보기 (약 3분)
+
+앱 안의 **시연** 버튼(오른쪽 위, 점선)이 단계를 넘깁니다. 참여자마다 시연이 따로 돌아서, 여러 사람이 동시에 해도 서로 섞이지 않습니다.
+
+1. **가입**: "Google로 계속하기"(시연용 흉내 로그인) → 더미 본인확인 → 지갑이 만들어집니다.
+2. **충전·환전**: 받기 → 시연용 충전(500 USDC) → 환전(1 USDC = 1,330원, 수수료 없음).
+3. **결제·좋아요**: 맛집에서 "이재모피자" 검색 → 지갑의 QR 결제(카메라로 찍거나, 폰이 하나뿐이면 "시연용 QR로 결제") → 결제 뒤 좋아요.
+4. **시연 → [다음 단계로]** (네 번, 한 번에 7~15초. 그동안 진행 상황이 보입니다)
+   - 첫째: 좋아요가 모이고 ITO가 열림 → 알림의 우선 청약에서 **20개** 청약
+   - 둘째: 일반 청약 기간 → 시연용 지갑들이 남은 물량을 채움
+   - 셋째: 배정, STO, 마켓 상장(공모가 10,000원) → 떠나기 전에 씨앗호떡 바스켓을 사고, 남은 KRW를 USDC로
+   - 넷째: 한 달 뒤 → 값이 약 13,000원으로 오르고 첫 달 배당
+5. **내 자산**: 이재모피자 20개(▲ +30%), 받은 배당 2,000원.
+6. 충전, 환전, 결제, 청약, 배정, 마켓 거래, 배당 화면마다 **"검증 기록 보기"**를 누르면 솔라나 탐색기(devnet)에서 그 거래가 열립니다.
+7. **[처음으로]**를 누르면 새 지갑으로 몇 번이든 다시 할 수 있습니다.
+
+## 온체인 구성 (Solana devnet)
+
+| 무엇 | 주소 | 비고 |
+|---|---|---|
+| 계약 `busan_pick` | [`G7nRYF6P…SMNg`](https://explorer.solana.com/address/G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg?cluster=devnet) | ITO 에스크로, STO, AMM, 배당 |
+| USDC (목업) | [`6KrPQzky…aNNh`](https://explorer.solana.com/address/6KrPQzkyRLT6FSavA9JwM2mHCBUXLReEmjKSkJxYaNNh?cluster=devnet) | 시험용 토큰. 실제 USDC가 아님. 소수 6자리 |
+| KRW | [`HQ5gY3Km…7XG`](https://explorer.solana.com/address/HQ5gY3KmAjqqek9BC8EgjDB3tw3LhrQFTyDjcsmMj7XG?cluster=devnet) | 이 프로토타입이 발행한 원화 스테이블코인(시험용). 1원 단위 |
+| 본전돼지국밥 | [`GVtEHBvw…Bi7h`](https://explorer.solana.com/address/GVtEHBvwHpg7uvXBGpi6FVudjZFcqQ584EmzBHaVBi7h?cluster=devnet) | 마켓 거래 중, 가게가 직접 유동성 공급 |
+| 초량밀면 | [`BDnJsJPV…NomG`](https://explorer.solana.com/address/BDnJsJPVvP3DBgUEWrXUniQwscq2MCivGSJSGJQ2NomG?cluster=devnet) | 마켓 거래 중, DB증권이 유동성 공급(가게가 물량 대여) |
+| 해운대31cm해물칼국수 | [`2pD2NWR8…Ag8X`](https://explorer.solana.com/address/2pD2NWR89RvLKguoHNj29T9GBv8D9fM3yW1D84PCAg8X?cluster=devnet) | 일반 청약 중(진행률 64%) |
+| 씨앗호떡 바스켓 | [`EkeSMy4q…C98g`](https://explorer.solana.com/address/EkeSMy4qcuadp177hUWkkrWE7kD3MQN7ijzWqLFbC98g?cluster=devnet) | 같은 메뉴로 이름난 가게 셋을 묶은 상품. DB증권 풀, 기준가 10,000원 |
+| 이재모피자 | 참여자마다 새로 발행 | 시연 회차마다 토큰, 청약 계약, 풀을 새로 만듭니다 |
+
+토큰마다 Metaplex 메타데이터로 이름과 심볼("KRW", "이재모" 등)을 붙여, 탐색기에서 주소 대신 이름이 보입니다.
+
+### 계약이 하는 일
+
+| 명령 | 하는 일 |
+|---|---|
+| `create_ito` | 공모 조건 등록(공모가, 청약 수량, 우선 몫 20%, 유동성 몫, 발행 조건 80%, 유동성 공급자). 가게 토큰의 발행 권한은 ITO PDA만 가짐 |
+| `grant_priority` | DB증권이 제안하기 전에 좋아요를 누른 지갑을 우선 청약 대상으로 |
+| `subscribe` | 청약 수량 × 공모가의 KRW를 에스크로에 맡김. 지갑마다 기간마다 한 번, 취소 없음 |
+| `advance` | 우선 → 일반(남은 우선 몫은 일반으로, 깎인 몫은 넘기지 않음) → 마감(80% 이상이면 배정, 아니면 취소) |
+| `settle` | 청약 하나를 배정: 넘치면 청약 수량에 비례해 배정하고 토큰 발행(STO), 남은 청약금 환불. 취소면 전액 환불 |
+| `list` | 유동성 몫의 토큰과 대금을 유동성 공급자(대여 방식이면 DB증권)에게, 나머지 대금을 가게에게 |
+| `create_pool` / `swap` | Uniswap V2 방식 x·y=k, 수수료 0.3%는 풀에 쌓여 유동성 공급자의 몫. 정해진 수량 사기(exact out)·팔기(exact in), 슬리피지 한도 |
+| `declare_dividend` / `pay_dividend` | 가게가 토큰 1개당 배당 × 발행량의 KRW를 계약에 넣고, 계약이 보유 수량대로 나눠 보냄. 풀에 든 몫은 유동성 공급자에게. 영수증 PDA로 이중 지급을 막음 |
+
+## 구조
+
+```mermaid
+flowchart LR
+  P[관광객 폰 브라우저] --> A[웹앱: React Router 7 SSR<br/>Vercel]
+  A --> D[(Neon Postgres<br/>참가자·회차·좋아요·거래 기록)]
+  A --> K[카카오 로컬 검색<br/>카카오 정적 지도]
+  A --> R[Solana devnet RPC<br/>Chainstack]
+  R --> C[계약 busan_pick<br/>Anchor 1.2.2]
+  R --> T[SPL Token + Metaplex 이름]
+```
+
+- **지갑**: 앱이 관광객의 솔라나 지갑을 만들고 키를 암호화(AES-256-GCM)해 보관합니다. 관광객은 비밀키를 다루지 않고, 시험망 수수료는 서버 지갑이 냅니다.
+- **환전·결제**: 계약 없이 SPL 전송으로 합니다. 환전은 관광객과 앱 환전 지갑의 두 전송을 한 거래에 묶습니다.
+- **시연 회차**: 참여자(브라우저)마다 지갑과 이재모피자 ITO 회차가 따로 있습니다. [다음 단계로]는 그 단계의 거래(시연용 지갑 10개의 청약, 배정, 상장, 매수, 배당)를 서버가 병렬로 보내고, 진행 상황을 화면에 보입니다. 중간에 실패하면 다시 눌러 이어서 돌고, 두 번 눌러도 한 번만 돕니다.
+
+## 기술 스택
+
+React Router 7(Vite 8, SSR) · TypeScript · Tailwind CSS 4 · shadcn/ui(Radix) · Vercel · Neon Postgres + Drizzle · Solana devnet · Anchor 1.2.2(Rust) · `@solana/web3.js` · `@solana/spl-token` · Metaplex Token Metadata · 카카오 로컬 API · Playwright
+
+## 저장소 구조
 
 ```
-src/app/            Next.js App Router — 관광객 화면(S01~S21), API 라우트
-programs/busan_pick Anchor 프로그램 — ITO 에스크로, AMM(x*y=k, 0.3%), 배당
-scripts/            어드민 시드 스크립트 — 토큰 발행, 미리 놓아 둘 가게·풀·거래
+app/                 웹앱 (화면 S01~S21, 서버 코드는 app/.server/)
+  .server/real/      진짜 서비스: DB, 솔라나(계약 호출), 카카오
+anchor/              계약 busan_pick (Rust) 과 단위 테스트, IDL(anchor/idl/)
+scripts/             시드(미리 놓아 둘 것), 통합 실행, 배포
+tests/               시나리오별 테스트 (e2e: 화면, chain: devnet)
+docs/                결정 기록, 테스트 문서, devnet 거래 기록
 ```
 
-- 프런트/서버: Next.js 16 (App Router) on Vercel
-- 체인: Solana devnet, SPL Token(Token-2022 metadata로 탐색기에 이름 표시)
-- 지갑: 서버가 관광객 키를 관리(커스터디얼), 수수료는 서버 fee payer가 냄
-- 시연 회차: 참여자마다 지갑 + 이재모피자 민트/에스크로/풀을 새로 만든다(PRD 5.8)
-
-## 개발
+## 직접 돌리기
 
 ```bash
 pnpm install
+cp .env.example .env.local   # 아래 값을 채운다
+pnpm db:push                 # DB 표 만들기
+pnpm seed base               # KRW·USDC 토큰, 서버 지갑
+pnpm seed places             # 시연 가게(카카오)
+pnpm seed shared             # 공유 가게의 ITO·풀·값 (계약 배포 뒤)
 pnpm dev
 ```
+
+필요한 환경 변수: `DATABASE_URL`, `SOLANA_RPC_URL`, `KAKAO_REST_API_KEY`(카카오맵 사용 설정 ON), `WALLET_ENC_KEY`(32바이트 base64), `SESSION_SECRET`, `OPS_SECRET_KEY` 또는 `OPS_KEYPAIR_PATH`(배포·어드민·수수료 지갑), `BUSANPICK_SERVICE=real`.
+
+계약: `cd anchor && anchor build && anchor program deploy --no-idl`
+
+## 테스트와 검증
+
+PRD 항목마다 테스트가 있습니다. 표는 [`docs/TESTING.md`](docs/TESTING.md)에 있습니다. 모든 테스트는 진짜 서비스(DB + devnet + 카카오)에 대고 돌고, 화면 글만이 아니라 **체인 잔액과 거래 확정**까지 확인합니다.
+
+| 명령 | 시험용 SOL | 내용 |
+|---|---|---|
+| `pnpm test` | 안 씀 | 계약 단위 테스트(LiteSVM) + 읽기만 하는 화면·체인 테스트 |
+| `pnpm test:sol` | 씀(한 번에 약 0.3 SOL) | 시나리오 11단계 전체, 청약 규칙, 마켓 거래, [처음으로], PRD 1.4의 시나리오 밖 기능 |
+| `pnpm test:all` | 씀 | 위 둘 모두 |
+
+- 시나리오 밖 기능(외부 지갑 입금, 80% 미달 취소와 전액 반환, 초과 청약 비례 배정)을 devnet에서 돌린 기록: [`docs/DEVNET_PRD_1_4.md`](docs/DEVNET_PRD_1_4.md)
+- devnet에 배포된 계약은 테스트를 통과한 빌드와 바이트 단위로 같습니다(`solana program dump`로 비교).
+
+## 프로토타입의 한계
+
+- 해커톤 시연용입니다. 실제 돈, 실제 증권 발행, 실제 본인확인이 없고 지금의 법과 제도에 맞추는 기능을 넣지 않았습니다.
+- 구글 로그인은 흉내 로그인입니다. 브라우저 쿠키로 참여자를 가립니다.
+- USDC는 이름만 붙인 시험용 토큰이고, KRW도 시험용으로 발행한 토큰입니다.
+- 관광객 지갑의 키를 서버가 보관합니다.
+- 공유 가게와 묶음 상품의 풀은 모든 참여자가 같이 쓰므로, 시연이 쌓이면 값이 조금씩 움직입니다.
+- DB증권의 ITO 제안과 가게의 수락, 대여 계약의 조건, 가게 쪽·증권사 쪽 화면은 시연에서 말로 설명합니다.

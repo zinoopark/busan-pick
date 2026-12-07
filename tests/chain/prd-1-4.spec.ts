@@ -33,12 +33,24 @@ async function settleAll(mint: PublicKey, owners: PublicKey[]) {
   }
 }
 
+/** 이 테스트만 쓰는 새 지갑들. 시연용 지갑은 같은 때 도는 화면 테스트가 같이 쓰므로 잔액 비교에 쓰지 않는다.
+ *  KRW만 찍어 주고, 수수료와 임대료는 ops 지갑이 낸다. */
+async function freshInvestors(n: number, krwEach: bigint): Promise<Keypair[]> {
+  const reg = await loadRegistry();
+  const krw = pk(reg.krwMint);
+  const kps = Array.from({ length: n }, () => Keypair.generate());
+  for (let i = 0; i < kps.length; i += 4) {
+    await sendIxs(kps.slice(i, i + 4).flatMap((k) => mintToIxs(krw, k.publicKey, krwEach)));
+  }
+  return kps;
+}
+
 async function krwOf(owners: PublicKey[]) {
   const reg = await loadRegistry();
   return Promise.all(owners.map(async (o) => Number((await balances(o, [pk(reg.krwMint)]))[0])));
 }
 
-test("1.4 다른 지갑에서 목업 USDC를 관광객 지갑 주소로 보내면 들어온다", async () => {
+test("1.4 다른 지갑에서 목업 USDC를 관광객 지갑 주소로 보내면 들어온다", { tag: "@sol" }, async () => {
   const reg = await loadRegistry();
   const usdc = pk(reg.usdcMint);
   const outsider = Keypair.generate();
@@ -50,9 +62,8 @@ test("1.4 다른 지갑에서 목업 USDC를 관광객 지갑 주소로 보내�
   expect(bal).toBe(amount);
 });
 
-test("1.4·7.4 모집 70%(80% 미달) → 취소, 청약금 전액 반환, 발행 0", async () => {
-  const reg = await loadRegistry();
-  const demo = reg.wallets.demo.slice(0, 7).map(walletKeypair);
+test("1.4·7.4 모집 70%(80% 미달) → 취소, 청약금 전액 반환, 발행 0", { tag: "@sol" }, async () => {
+  const demo = await freshInvestors(7, 100_000_000n);
   const owners = demo.map((k) => k.publicKey);
   const mint = await newIto("미달");
   await sendIxs([await P.ixAdvance(mint)]); // 우선(대상 없음) → 일반
@@ -71,9 +82,8 @@ test("1.4·7.4 모집 70%(80% 미달) → 취소, 청약금 전액 반환, 발�
   await expect(sendIxs([await P.ixList(mint, owners[0], owners[0])])).rejects.toThrow(); // 상장 불가
 });
 
-test("1.4·7.2 초과 청약 → 우선 몫·남은 물량 모두 비례 배정, 깎인 만큼 환불", async () => {
-  const reg = await loadRegistry();
-  const demo = reg.wallets.demo.slice(0, 6).map(walletKeypair);
+test("1.4·7.2 초과 청약 → 우선 몫·남은 물량 모두 비례 배정, 깎인 만큼 환불", { tag: "@sol" }, async () => {
+  const demo = await freshInvestors(6, 500_000_000n);
   const owners = demo.map((k) => k.publicKey);
   const mint = await newIto("비례");
   const pri = demo.slice(0, 3);
@@ -95,9 +105,8 @@ test("1.4·7.2 초과 청약 → 우선 몫·남은 물량 모두 비례 배정,
   expect(await mintSupply(mint)).toBe(90_000n); // 청약 몫 전부 발행(유동성 몫은 상장 때)
 });
 
-test("7.4 정확히 80%면 발행된다(경계)", async () => {
-  const reg = await loadRegistry();
-  const demo = reg.wallets.demo.slice(0, 8).map(walletKeypair);
+test("7.4 정확히 80%면 발행된다(경계)", { tag: "@sol" }, async () => {
+  const demo = await freshInvestors(8, 100_000_000n);
   const mint = await newIto("경계");
   await sendIxs([await P.ixAdvance(mint)]);
   for (let i = 0; i < demo.length; i += 3) {

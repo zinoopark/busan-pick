@@ -37,7 +37,7 @@ test("5.2 받기: 지갑 주소와 그 QR, 복사 버튼 (S04)", async ({ page }
   expect(await chainBalances(addr)).toEqual({ usdc: 0, krw: 0 });
 });
 
-test("5.2 환전 양방향: 1 USDC = 1,330원, 수수료 없음 (S05)", async ({ page }) => {
+test("5.2 환전 양방향: 1 USDC = 1,330원, 수수료 없음 (S05)", { tag: "@sol" }, async ({ page }) => {
   await signup(page);
   const addr = await walletAddress(page);
   await demoTopUp(page);
@@ -55,7 +55,7 @@ test("5.2 환전 양방향: 1 USDC = 1,330원, 수수료 없음 (S05)", async ({
   await expectConfirmedOnChain([...s1, ...s2]);
 });
 
-test("5.2 결제: KRW가 모자라면 그 자리에서 모자란 만큼 환전 (S07)", async ({ page }) => {
+test("5.2 결제: KRW가 모자라면 그 자리에서 모자란 만큼 환전 (S07)", { tag: "@sol" }, async ({ page }) => {
   await signup(page);
   const addr = await walletAddress(page);
   await demoTopUp(page); // KRW 0
@@ -73,7 +73,7 @@ test("5.2 결제: KRW가 모자라면 그 자리에서 모자란 만큼 환전 (
   await expectConfirmedOnChain(await txSignatures(page));
 });
 
-test("5.2 결제 뒤 '이 가게에 좋아요를 누르시겠습니까?' → 나중에 (S08)", async ({ page }) => {
+test("5.2 결제 뒤 '이 가게에 좋아요를 누르시겠습니까?' → 나중에 (S08)", { tag: "@sol" }, async ({ page }) => {
   await signup(page);
   await demoTopUp(page);
   await exchange(page, "USDC", 50);

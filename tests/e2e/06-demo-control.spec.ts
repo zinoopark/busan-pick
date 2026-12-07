@@ -28,7 +28,7 @@ test("5.8 가입한 뒤의 모든 화면에 시연 버튼과 위쪽 띠", async 
   await expect(sheet.getByRole("button", { name: "처음으로" })).toBeVisible();
 });
 
-test("5.8 [처음으로]: 로그인·본인확인은 그대로, 지갑은 새로(잔액 0, 좋아요 없음), 이재모피자는 다시 '좋아요 모으는 중'", async ({ page }) => {
+test("5.8 [처음으로]: 로그인·본인확인은 그대로, 지갑은 새로(잔액 0, 좋아요 없음), 이재모피자는 다시 '좋아요 모으는 중'", { tag: "@sol" }, async ({ page }) => {
   await signup(page);
   const oldAddr = await walletAddress(page);
   await demoTopUp(page);
@@ -50,7 +50,7 @@ test("5.8 [처음으로]: 로그인·본인확인은 그대로, 지갑은 새로
   expect((await chainBalances(oldAddr)).usdc).toBe(500);
 });
 
-test("5.8 참여자마다 회차가 따로: 한 사람이 단계를 넘겨도 다른 사람은 그대로", async ({ browser }, info) => {
+test("5.8 참여자마다 회차가 따로: 한 사람이 단계를 넘겨도 다른 사람은 그대로", { tag: "@sol" }, async ({ browser }, info) => {
   const device = info.project.use;
   const a = await browser.newContext({ ...device });
   const b = await browser.newContext({ ...device });

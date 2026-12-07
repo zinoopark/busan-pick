@@ -99,7 +99,14 @@ export async function resetDemo(page: Page) {
 /** 가게 화면(S10)에서 좋아요 */
 export async function likePlace(page: Page, placeId: string) {
   await page.goto(`/places/${placeId}`);
+  await clickLike(page);
+}
+
+/** 좋아요를 누르고 서버가 저장할 때까지 기다린다(버튼은 응답 전에 먼저 바뀐다) */
+export async function clickLike(page: Page) {
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && /\/places\//.test(r.url()) && r.ok());
   await page.getByRole("button", { name: "좋아요", exact: true }).click();
+  await saved;
   await expect(page.getByRole("button", { name: "좋아요 누름" })).toBeVisible();
 }
 

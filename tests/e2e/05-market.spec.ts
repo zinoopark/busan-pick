@@ -29,7 +29,7 @@ test("5.5 묶음 상품 화면: 묶인 가게 셋, DB증권 풀, 수수료 0.3% 
   for (const s of ["승기씨앗호떡", "아저씨 씨앗호떡", "남포동 원조 찹쌀호떡 본점", "0.3%", "기준가 10,000원"]) expect(text, s).toContain(s);
 });
 
-test("5.5 사기와 팔기: 예상 금액에 수수료 0.3% 포함, 체인 잔액이 그만큼 바뀜 (S16·S17·S19)", async ({ page }) => {
+test("5.5 사기와 팔기: 예상 금액에 수수료 0.3% 포함, 체인 잔액이 그만큼 바뀜 (S16·S17·S19)", { tag: "@sol" }, async ({ page }) => {
   await signup(page);
   const addr = await walletAddress(page);
   await demoTopUp(page);

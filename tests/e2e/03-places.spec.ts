@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { searchBusanEateries } from "../../app/.server/real/kakao";
-import { BONJEON_PLACE, JAEMO_PLACE, KALGUKSU_PLACE, SAMGYETANG_PLACE, signup } from "./helpers";
+import { BONJEON_PLACE, clickLike, JAEMO_PLACE, KALGUKSU_PLACE, SAMGYETANG_PLACE, signup } from "./helpers";
 
 test("5.3 부산의 아무 음식점이나 검색된다(카카오)", async ({ page }) => {
   // 서비스 쪽: 결과가 모두 부산 주소
@@ -66,12 +66,13 @@ test("5.3 좋아요는 가게마다 한 번, 새로 불러도 유지", async ({ 
   await signup(page);
   await page.goto(`/places/${SAMGYETANG_PLACE}`);
   const before = Number((await page.locator("main").innerText()).match(/([\d,]+)\s*명이 좋아해요/)?.[1].replace(/,/g, ""));
-  await page.getByRole("button", { name: "좋아요", exact: true }).click();
+  await clickLike(page);
   await expect(page.getByRole("button", { name: "좋아요 누름" })).toBeDisabled();
   await page.reload();
   await expect(page.getByRole("button", { name: "좋아요 누름" })).toBeDisabled();
   const after = Number((await page.locator("main").innerText()).match(/([\d,]+)\s*명이 좋아해요/)?.[1].replace(/,/g, ""));
-  expect(after).toBe(before + 1);
+  // 좋아요 수는 모두가 같이 보는 값이라, 같은 때 다른 참가자가 누르면 더 오를 수 있다
+  expect(after).toBeGreaterThanOrEqual(before + 1);
 });
 
 test("5.3 검색으로 찾은 처음 보는 가게도 좋아요를 누르면 앱에 등록된다", async ({ page }) => {
@@ -82,6 +83,5 @@ test("5.3 검색으로 찾은 처음 보는 가게도 좋아요를 누르면 앱
   await page.goto("/places?q=" + encodeURIComponent("부산 수제버거"));
   await page.goto(`/places/${target!.id}`);
   await expect(page.getByText(target!.name).first()).toBeVisible();
-  await page.getByRole("button", { name: "좋아요", exact: true }).click();
-  await expect(page.getByRole("button", { name: "좋아요 누름" })).toBeVisible();
+  await clickLike(page);
 });

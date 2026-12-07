@@ -2,24 +2,55 @@
 
 PRD(기획 저장소 `PRD_프로토타입.md`)의 항목마다 어떤 테스트가 무엇을 확인하는지 적는다. 모든 테스트는 **진짜 서비스**(Neon DB + 솔라나 devnet + 카카오)에 대고 돈다. 가짜 데이터로 통과시키는 테스트는 없다.
 
-## 돌리는 법
+## 돌리는 법: 시험용 SOL이 드는 것과 안 드는 것
+
+devnet에서 거래를 보내는 테스트는 서버 ops 지갑이 수수료와 계정 임대료를 내므로 **시험용 SOL이 듭니다.** 가입, 화면 보기, 좋아요(DB), 체인 읽기만 하는 테스트는 들지 않습니다. SOL이 드는 테스트에는 `@sol` 태그가 붙어 있습니다.
+
+| 명령 | SOL | 묶음 | 걸린 시간 |
+|---|---|---|---|
+| `pnpm test` | **안 씀** | 계약 단위 테스트 14개 + `pnpm test:free` 18개 | 약 1분(계약 빌드 제외) |
+| `pnpm test:free` | **안 씀** | 화면·체인 읽기 테스트 18개 | 30초 |
+| `pnpm test:sol` | **씀**(한 번에 약 0.32 SOL) | 거래를 보내는 테스트 14개. 시작 전에 ops 지갑에 1 SOL 이상 있는지 보고, 모자라면 시작하지 않는다 | 약 2분 |
+| `pnpm test:all` | 씀 | 위 모두 | 약 4분 |
+| `pnpm test:contract` | 안 씀 | 계약 단위 테스트만(`anchor build` 후 LiteSVM, devnet 안 씀) | 빌드 뒤 1초 |
+| `pnpm test:report` | | 마지막 실행의 HTML 보고서(실패하면 스크린샷·트레이스) | |
 
 ```bash
 pnpm install
 npx playwright install chromium webkit   # 처음 한 번
 # .env.local 에 DATABASE_URL, SOLANA_RPC_URL, KAKAO_REST_API_KEY, WALLET_ENC_KEY, OPS_KEYPAIR_PATH 가 있어야 한다
-
-pnpm test:contract   # 계약 단위 테스트(Rust, LiteSVM) — 14개, 1초
-pnpm test:chain      # devnet 체인 테스트 — 7개, 약 1분
-pnpm test:e2e        # 화면 테스트(iPhone 15 WebKit + Pixel 7 Chromium) — 약 10분
-pnpm test            # 위 셋 모두
-pnpm test:report     # 마지막 화면 테스트의 HTML 보고서(실패하면 스크린샷·트레이스 포함)
-BASE_URL=http://localhost:5173 pnpm test:e2e   # 로컬 서버에 대고
+pnpm test          # SOL 안 씀
+pnpm test:sol      # SOL 씀
+BASE_URL=http://localhost:5173 pnpm test:free   # 로컬 서버에 대고
 ```
 
-- 화면 테스트는 기본으로 프로덕션 `https://busanpick.vercel.app`에 대고 돈다. 테스트마다 새 참가자(새 지갑, 새 시연 회차)를 만든다.
-- 비용: devnet SOL이 든다. `pnpm test:e2e` 한 번에 약 0.5 SOL, `pnpm test:chain` 약 0.05 SOL. ops 지갑 잔액은 `solana balance D1abZzsPvFzPD9P41FRW6EJsxpHu26aFBfr2cggGaZX2 -u devnet`.
+- 화면 테스트는 기본으로 프로덕션 `https://busanpick.vercel.app`에 대고 돈다(iPhone 15 WebKit, Pixel 7 Chromium). 테스트마다 새 참가자(새 지갑, 새 시연 회차)를 만든다.
 - 화면 테스트는 화면 글만 보지 않고 **체인 잔액과 거래 확정**까지 확인한다. 화면에 나온 "검증 기록 보기" 링크의 거래 서명을 devnet에서 조회해 성공으로 확정됐는지 본다.
+- ops 지갑 잔액: `solana balance D1abZzsPvFzPD9P41FRW6EJsxpHu26aFBfr2cggGaZX2 -u devnet`
+
+### SOL이 안 드는 테스트 (18 + 계약 14)
+
+| 파일 | 테스트 |
+|---|---|
+| `02-signup-wallet` | 본인확인은 건너뛸 수 없다 / 로그인하지 않으면 시작 화면 / 받기: 주소·QR·복사 |
+| `03-places` | 부산 아무 음식점 검색 / 좋아요 많은 순 / 가게 화면(지도 이미지·카카오맵 링크) / ITO 단계 셋 / 좋아요는 가게마다 한 번 / 처음 보는 가게도 좋아요로 등록 |
+| `04-ito-rules` | 막아 둔 공고(해운대31cm해물칼국수) |
+| `05-market` | 마켓 목록 / 묶음 상품 화면 / 가진 것보다 많이 못 팖 |
+| `06-demo-control` | 모든 화면의 시연 버튼과 띠, 시트 내용 |
+| `07-camera` (Pixel) | 카메라로 결제 QR 찍기 → 금액 화면 |
+| `chain/tokens` | 토큰 이름(Metaplex)·소수 자리 / 바스켓·가게 토큰 이름 / STO 발행 권한은 계약에만 |
+| `anchor/.../test_busan_pick.rs` | 계약 규칙 14개(LiteSVM, 로컬) |
+
+### SOL이 드는 테스트 (14, `@sol`)
+
+| 파일 | 테스트 |
+|---|---|
+| `01-scenario` (iPhone·Pixel) | PRD 11장 시연 시나리오 1~11단계 |
+| `02-signup-wallet` | 환전 양방향 / 모자란 KRW 즉석 환전 결제 / 결제 뒤 "나중에" |
+| `04-ito-rules` | 좋아요 안 누른 사람의 청약과 비례 배정 / 우선 청약한 사람의 일반 청약 |
+| `05-market` | 사기와 팔기 |
+| `06-demo-control` | [처음으로] / 참여자별 회차 |
+| `chain/prd-1-4` | 외부 지갑 입금 / 70% 취소·반환 / 초과 청약 비례 배정 / 정확히 80% |
 
 ## PRD 항목 → 테스트
 
@@ -55,13 +86,15 @@ BASE_URL=http://localhost:5173 pnpm test:e2e   # 로컬 서버에 대고
 
 ## 마지막 실행 결과 (2026-12-07, 프로덕션 busanpick.vercel.app · devnet)
 
-| 묶음 | 결과 | 걸린 시간 |
-|---|---|---|
-| `pnpm test:e2e` | **25개 통과**, 실패 0 (iPhone 23 + Pixel 2: 시나리오, 카메라) | 2분 30초 |
-| `pnpm test:chain` | **7개 통과**, 실패 0 | 53초 |
-| `pnpm test:contract` | **14개 통과**, 실패 0 (LiteSVM 9 + 계산 5) | 빌드 뒤 1초 |
+| 묶음 | 결과 |
+|---|---|
+| `pnpm test:free` | **18개 통과**, 30초. ops 지갑 잔액 전후 같음(8,068,285,412 lamports) |
+| `pnpm test:sol` | **14개 통과**, 2분 6초. 화면 테스트와 체인 테스트를 동시에 돌린 상태로. 0.322 SOL 씀(7.721 → 7.399) |
+| `pnpm test:contract` | **14개 통과**(main에서 새로 빌드) |
 
-테스트를 만들며 찾아 고친 것: 같은 풀(공유 가게·바스켓)을 여러 사람이 동시에 거래하면 실제 낸 금액이 견적과 조금 달라질 수 있었다. 거래 완료 화면과 내 자산의 산 값이 견적이 아니라 **체인에 기록된 실제 금액**을 쓰도록 바꿨다(`app/.server/real/onchain.ts`의 `trade`). 테스트는 화면 금액 = 체인 변화량, 실제 금액이 견적의 2% 안인지 본다.
+테스트를 만들며 찾아 고친 것 둘:
+- 체인 테스트가 시연용 지갑을 쓰면, 같은 때 도는 화면 테스트의 청약이 잔액을 바꿔 비교가 어긋났다. 체인 테스트는 매번 새로 만든 전용 지갑을 쓴다.
+- 같은 풀(공유 가게·바스켓)을 여러 사람이 동시에 거래하면 실제 낸 금액이 견적과 조금 달라질 수 있었다. 거래 완료 화면과 내 자산의 산 값이 견적이 아니라 **체인에 기록된 실제 금액**을 쓰도록 바꿨다(`app/.server/real/onchain.ts`의 `trade`). 테스트는 화면 금액 = 체인 변화량, 실제 금액이 견적의 2% 안인지 본다.
 
 `pnpm test:contract`는 Rust·Solana·Anchor 도구가 PATH에 있어야 한다(`anchor build`로 프로그램을 빌드한 뒤 LiteSVM으로 시험).
 

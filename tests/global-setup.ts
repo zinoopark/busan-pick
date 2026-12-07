@@ -31,6 +31,16 @@ function writeQrY4m(text: string, path: string) {
 
 export default async function globalSetup() {
   mkdirSync("test-results", { recursive: true });
+
+  // SOL이 드는 테스트(@sol)는 서버 ops 지갑이 수수료와 계정 임대료를 낸다. 모자라면 시작하지 않는다.
+  if (process.env.REQUIRE_SOL === "1") {
+    const { connection } = await import("../app/.server/real/chain/connection");
+    const { opsKeypair } = await import("../app/.server/real/chain/keys");
+    const sol = (await connection().getBalance(opsKeypair().publicKey)) / 1e9;
+    console.log(`ops 지갑 ${opsKeypair().publicKey.toBase58()}: ${sol.toFixed(3)} SOL`);
+    if (sol < 1) throw new Error(`ops 지갑 SOL이 ${sol.toFixed(3)}개로 1개보다 적습니다. faucet.solana.com에서 채운 뒤 다시 돌리세요.`);
+  }
+
   const target = await createRealService().demoPayTarget();
   writeQrY4m(target.qrPayload, "test-results/pay-qr.y4m");
 }

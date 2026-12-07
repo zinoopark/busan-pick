@@ -21,7 +21,7 @@ import {
   signup,
 } from "./helpers";
 
-test("PRD 11장: 시연 시나리오 1~11단계", async ({ page }, info) => {
+test("PRD 11장: 시연 시나리오 1~11단계", { tag: "@sol" }, async ({ page }, info) => {
   const sigs: string[] = [];
   let addr = "";
   let jaemoMint = "";
