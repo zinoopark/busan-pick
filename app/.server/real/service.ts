@@ -2,6 +2,7 @@
 // 계약(Anchor)이 필요한 ITO·마켓·배당·시연 단계는 ./onchain.ts에 있다.
 import { randomUUID } from "node:crypto";
 import { Keypair } from "@solana/web3.js";
+import { waitUntil } from "@vercel/functions";
 import { and, count, eq, gt, inArray, or, sql } from "drizzle-orm";
 
 import type {
@@ -208,6 +209,7 @@ export function createRealService(): BusanPickService {
           ...mintToIxs(pk(reg.usdcMint), owner, BigInt(DEMO_TOPUP_USDC * USDC_UNIT)),
           ensureAtaIx(pk(reg.krwMint), owner),
         ]);
+        prepareInBackground(s);
         return { ok: true, txs: [await recordTx(s.id, "topup", "시연용 충전", sig, { usdc: DEMO_TOPUP_USDC })] };
       } catch (e) {
         return fail(e);
@@ -376,6 +378,7 @@ export function createRealService(): BusanPickService {
         const [row] = await db.select().from(places).where(eq(places.id, placeId));
         if (!row) throw new Error("먼저 가게를 검색해 주세요.");
         await db.insert(likes).values({ placeId, sessionId: s.id }).onConflictDoNothing();
+        if (placeId === JAEMO.placeId) prepareInBackground(s);
         const [sum] = await summarize(s, [row]);
         return { ok: true, txs: [], likes: sum.likes };
       } catch (e) {
@@ -411,6 +414,12 @@ export function createRealService(): BusanPickService {
     getDemoState: (viewerId) => sessionOf(viewerId).then((s) => onchain.getDemoState(s)),
     advanceDemo: (viewerId) => sessionOf(viewerId).then((s) => onchain.advanceDemo(s)),
   };
+}
+
+/** 첫 [다음 단계로]를 빠르게: 이재모피자 토큰과 공고를 응답 뒤에 미리 만들어 둔다(app/.server/real/onchain.ts prepareJaemo) */
+function prepareInBackground(s: SessionRow) {
+  if (s.step !== 0 || s.jaemoMint) return;
+  waitUntil(onchain.prepareJaemo(s).catch((e) => console.error("[prepare]", e instanceof Error ? e.message : e)));
 }
 
 // ─── 알림 띠 ──────────────────────────────────────────────────
