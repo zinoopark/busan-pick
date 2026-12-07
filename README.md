@@ -98,13 +98,14 @@ flowchart LR
 
 - **지갑**: 앱이 관광객의 솔라나 지갑을 만들고 키를 암호화(AES-256-GCM)해 보관합니다. 관광객은 비밀키를 다루지 않고, 시험망 수수료는 서버 지갑이 냅니다.
 - **환전·결제**: 계약 없이 SPL 전송으로 합니다. 환전은 관광객과 앱 환전 지갑의 두 전송을 한 거래에 묶습니다.
+- **값의 흐름(캔들 차트)**: 마켓 종목마다 유니스왑처럼 풀을 건드린 거래의 거래 직후 값(풀 KRW ÷ 토큰)을 체인 거래 기록에서 읽어 캔들로 보입니다. 시각은 체인의 블록 시각 그대로입니다.
 - **남용 막기**: 심사 기간에 누구나 쓰므로, 비용이 드는 동작(가입, [처음으로], [다음 단계로], 충전)의 횟수를 IP·참여자·전체 기준으로 제한하고, 서버 지갑의 시험용 SOL이 1개 아래면 거래가 드는 동작을 멈춥니다.
 - **시연 회차**: 참여자(브라우저)마다 지갑과 이재모피자 ITO 회차가 따로 있습니다. [다음 단계로]는 그 단계의 거래(시연용 지갑 10개의 청약, 배정, 상장, 매수, 배당)를 서버가 병렬로 보내고, 진행 상황을 화면에 보입니다. 중간에 실패하면 다시 눌러 이어서 돌고, 두 번 눌러도 한 번만 돕니다.
 - **같은 거래를 두 번 실행하지 않기**: 거래는 한 번 서명한 바이트만 보냅니다(같은 바이트는 체인이 한 번만 실행). RPC가 막히면 같은 바이트를 다른 RPC로 보내고, 새로 서명하는 것은 블록해시가 만료돼 그 거래가 들어갈 수 없다는 것을 확인한 뒤뿐입니다. [다음 단계로]는 보내기 전에 서명을 적어 두어, 다시 누르면 앞선 시도의 결과부터 확인합니다.
 
 ## 기술 스택
 
-React Router 7(Vite 8, SSR) · TypeScript · Tailwind CSS 4 · shadcn/ui(Radix) · Vercel · Neon Postgres + Drizzle · Solana devnet · Anchor 1.2.2(Rust) · `@solana/web3.js` · `@solana/spl-token` · Metaplex Token Metadata · 카카오 로컬 API · Playwright
+React Router 7(Vite 8, SSR) · TypeScript · Tailwind CSS 4 · shadcn/ui(Radix) · Vercel · Neon Postgres + Drizzle · Solana devnet · Anchor 1.2.2(Rust) · `@solana/web3.js` · `@solana/spl-token` · Metaplex Token Metadata · 카카오 로컬 API · [TradingView Lightweight Charts™](https://www.tradingview.com/)(마켓의 캔들 차트, Apache-2.0) · Playwright · LiteSVM·PGlite(SOL 없는 서버 테스트)
 
 ## 저장소 구조
 

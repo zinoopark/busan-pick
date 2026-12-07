@@ -60,6 +60,23 @@ export const stepJobs = pgTable(
   (t) => [uniqueIndex("step_jobs_unique").on(t.sessionId, t.step, t.key)],
 );
 
+/**
+ * 풀 값의 흐름(차트): 풀을 건드린 거래마다 거래 직후의 풀(체인 거래 기록에서 읽은 것).
+ * 차트를 열 때 체인에서 새 거래만 더 읽어 쌓는다(app/.server/real/chart.ts).
+ */
+export const poolPrices = pgTable(
+  "pool_prices",
+  {
+    signature: text("signature").primaryKey(),
+    pool: text("pool").notNull(), // 풀 계정(PDA)
+    slot: bigint("slot", { mode: "number" }).notNull(),
+    blockTime: bigint("block_time", { mode: "number" }).notNull(), // 초
+    share: bigint("share", { mode: "number" }).notNull(), // 거래 직후 풀의 토큰
+    krw: bigint("krw", { mode: "number" }).notNull(), // 거래 직후 풀의 KRW
+  },
+  (t) => [index("pool_prices_pool_slot").on(t.pool, t.slot)],
+);
+
 /** 앱에 등록된 가게(카카오 장소). 처음 좋아요를 받거나 시드에서 등록된다. */
 export const places = pgTable("places", {
   id: text("id").primaryKey(), // 카카오 장소 ID

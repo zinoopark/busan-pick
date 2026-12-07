@@ -10,6 +10,7 @@ import { formatInt, formatKRW, formatQty } from "~/components/format";
 import { PriceChange } from "~/components/money";
 import { BottomCTA, EmptyState, KeyValueList, Page, Section } from "~/components/page";
 import { PlaceThumb } from "~/components/place-row";
+import { PriceChart } from "~/components/price-chart";
 import { Tag } from "~/components/status";
 import type { MarketItem } from "~/lib/types";
 
@@ -73,6 +74,9 @@ export default function MarketItemPage({ loaderData }: Route.ComponentProps) {
             {bundle ? "기준가" : "공모가"} <span className="num">{formatKRW(item.basePrice)}</span> 대비
           </p>
         </div>
+
+        {/* 사고팔면 지금 값이 바뀌므로 그때 차트도 새로 읽는다 */}
+        <PriceChart marketId={item.id} refreshKey={item.price} />
 
         <HoldingCard item={item} />
 

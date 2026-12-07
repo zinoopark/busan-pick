@@ -401,6 +401,7 @@ export function createRealService(): BusanPickService {
     },
     listMarket: (viewerId) => sessionOf(viewerId).then((s) => onchain.listMarket(s)),
     getMarketItem: (viewerId, id) => sessionOf(viewerId).then((s) => onchain.getMarketItem(s, id)),
+    getPriceHistory: (viewerId, id) => sessionOf(viewerId).then((s) => onchain.priceHistory(s, id)),
     quote: (viewerId, id, side, qty) =>
       sessionOf(viewerId).then((s) => onchain.quote(s, id, side, qty)),
     async trade(viewerId, id, side, qty) {

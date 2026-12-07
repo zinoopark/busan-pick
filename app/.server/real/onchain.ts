@@ -13,11 +13,13 @@ import type {
   MarketItem,
   MySubscription,
   Portfolio,
+  PricePoint,
   TradeQuote,
   TradeSide,
   Tx,
 } from "~/lib/types";
 import { quoteFor } from "./amm";
+import { poolHistory } from "./chart";
 import { explorerTxUrl, sendIxs, withRpc } from "./chain/connection";
 import { decryptSecret } from "./chain/keys";
 import { balances, ensureAtaIx } from "./chain/tokens";
@@ -284,6 +286,13 @@ async function marketMint(s: SessionRow, id: string): Promise<PublicKey> {
   const ref = marketRefs(s, reg).find((r) => r.id === id);
   if (!ref) throw new Error("마켓에 없는 종목이에요.");
   return pk(ref.mint);
+}
+
+/** 마켓 종목의 값 흐름(차트): 풀을 건드린 거래마다 거래 직후 값. 회차에서 보이지 않는 종목이면 빈 목록 */
+export async function priceHistory(s: SessionRow, id: string): Promise<PricePoint[]> {
+  const reg = await loadRegistry();
+  const ref = marketRefs(s, reg).find((r) => r.id === id);
+  return ref ? poolHistory(pk(ref.mint), pk(reg.krwMint)) : [];
 }
 
 export async function quote(s: SessionRow, id: string, side: TradeSide, qty: number): Promise<TradeQuote> {

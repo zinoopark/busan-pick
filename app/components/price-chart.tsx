@@ -1,0 +1,213 @@
+// 값의 흐름: 마켓 종목(S16·S18)의 캔들 차트.
+// 유니스왑처럼 풀을 건드린 거래마다 거래 직후 값(풀 KRW ÷ 풀 토큰)을 체인 기록에서 읽어(/api/chart/<id>) 구간별 캔들로 묶는다.
+// 시각은 체인의 블록 시각 그대로(한국 시각으로 표시). 상승 빨강·하락 파랑(한국 관례).
+// 차트 그리기: TradingView Lightweight Charts™(Apache-2.0). 이 화면에서만 불러온다.
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { Skeleton } from "~/components/ui/skeleton";
+import { CANDLE_INTERVALS, type Candle, formatCandleTime, formatTick, type IntervalKey, intervalSec, pickInterval, toCandles } from "~/lib/candles";
+import type { PricePoint } from "~/lib/types";
+import { cn } from "~/lib/utils";
+
+import { formatInt } from "./format";
+import { Section } from "./page";
+
+type ChartResponse = { ok: true; points: PricePoint[] } | { ok: false; error: string };
+
+type Chart = {
+  setCandles: (candles: Candle[]) => void;
+  remove: () => void;
+};
+
+export function PriceChart({ marketId, refreshKey }: { marketId: string; refreshKey?: unknown }) {
+  const [points, setPoints] = useState<PricePoint[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<IntervalKey | null>(null); // null이면 거래 기간에 맞춰 자동
+  const [hover, setHover] = useState<Candle | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/chart/${encodeURIComponent(marketId)}`, { headers: { Accept: "application/json" } })
+      .then((r) => r.json() as Promise<ChartResponse>)
+      .then((j) => {
+        if (!alive) return;
+        if (j.ok) {
+          setPoints(j.points);
+          setError(null);
+        } else setError(j.error);
+      })
+      .catch(() => alive && setError("값의 흐름을 읽지 못했어요."));
+    return () => {
+      alive = false;
+    };
+  }, [marketId, refreshKey]);
+
+  const interval = chosen ?? (points ? pickInterval(points) : "1m");
+  const candles = useMemo(() => (points ? toCandles(points, intervalSec(interval)) : []), [points, interval]);
+  const shown = hover ?? candles[candles.length - 1] ?? null;
+
+  return (
+    <Section
+      title="값의 흐름"
+      action={
+        points && points.length > 0 ? (
+          <div role="group" aria-label="캔들 하나의 길이" className="flex gap-1">
+            {CANDLE_INTERVALS.map((it) => (
+              <button
+                key={it.key}
+                type="button"
+                aria-pressed={it.key === interval}
+                onClick={() => {
+                  setChosen(it.key);
+                  setHover(null);
+                }}
+                className={cn(
+                  "h-7 rounded-full px-2.5 text-[12px] font-semibold transition-colors",
+                  it.key === interval ? "bg-brand-soft text-brand-strong" : "text-muted-foreground hover:bg-surface",
+                )}
+              >
+                {it.label}
+              </button>
+            ))}
+          </div>
+        ) : undefined
+      }
+    >
+      {error ? (
+        <p className="rounded-xl bg-surface px-4 py-6 text-center text-[14px] text-muted-foreground">{error}</p>
+      ) : !points ? (
+        <Skeleton className="h-[220px] rounded-xl" />
+      ) : points.length === 0 ? (
+        <p className="rounded-xl bg-surface px-4 py-6 text-center text-[14px] text-muted-foreground">아직 거래가 없어요.</p>
+      ) : (
+        <>
+          <OhlcLine candle={shown} />
+          <CandleCanvas candles={candles} onHover={setHover} />
+          <p className="text-[12px] leading-relaxed text-muted-foreground">
+            풀 거래 <span className="num">{formatInt(points.length)}</span>건으로 만든 캔들이에요. 값은 거래 직후 풀의 KRW ÷
+            토큰(유니스왑과 같은 방식), 시각은 체인 기록 그대로예요. 차트:{" "}
+            <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              TradingView Lightweight Charts™
+            </a>
+          </p>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** 고른(또는 마지막) 캔들의 시각과 시가·고가·저가·종가 */
+function OhlcLine({ candle }: { candle: Candle | null }) {
+  if (!candle) return null;
+  const up = candle.close >= candle.open;
+  const v = (n: number) => formatInt(Math.round(n));
+  return (
+    <div className="-mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px]">
+      <span className="font-semibold text-foreground">{formatCandleTime(candle.time, true)}</span>
+      <span className="text-muted-foreground">
+        시가 <span className="num font-semibold text-foreground">{v(candle.open)}</span>
+      </span>
+      <span className="text-muted-foreground">
+        고가 <span className="num font-semibold text-up">{v(candle.high)}</span>
+      </span>
+      <span className="text-muted-foreground">
+        저가 <span className="num font-semibold text-down">{v(candle.low)}</span>
+      </span>
+      <span className="text-muted-foreground">
+        종가 <span className={cn("num font-semibold", up ? "text-up" : "text-down")}>{v(candle.close)}</span>
+      </span>
+      <span className="text-muted-foreground">
+        거래 <span className="num font-semibold text-foreground">{candle.trades}</span>건
+      </span>
+    </div>
+  );
+}
+
+/** 캔들을 그리는 칸. 라이브러리는 브라우저에서만 불러온다 */
+function CandleCanvas({ candles, onHover }: { candles: Candle[]; onHover: (c: Candle | null) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const chart = useRef<Chart | null>(null);
+  const latest = useRef(candles);
+  const hoverRef = useRef(onHover);
+  latest.current = candles;
+  hoverRef.current = onHover;
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let disposed = false;
+    void import("lightweight-charts").then((lw) => {
+      if (disposed || !box.current) return;
+      const css = getComputedStyle(document.documentElement);
+      const token = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+      const up = token("--up", "#d92d35");
+      const down = token("--down", "#2563eb");
+      const c = lw.createChart(box.current, {
+        autoSize: true,
+        layout: {
+          background: { type: lw.ColorType.Solid, color: "transparent" },
+          textColor: token("--muted-foreground", "#65636d"),
+          fontFamily: getComputedStyle(document.body).fontFamily,
+          fontSize: 11,
+          attributionLogo: false, // 출처는 차트 아래 글로 둔다
+        },
+        grid: { vertLines: { visible: false }, horzLines: { color: token("--muted", "#f2eff3") } },
+        rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.15, bottom: 0.1 } },
+        timeScale: {
+          borderVisible: false,
+          timeVisible: true,
+          secondsVisible: false,
+          fixLeftEdge: true,
+          fixRightEdge: true,
+          tickMarkFormatter: (time: unknown, type: number) => formatTick(Number(time), type < lw.TickMarkType.Time),
+        },
+        localization: {
+          locale: "ko-KR",
+          priceFormatter: (p: number) => formatInt(Math.round(p)),
+          timeFormatter: (time: unknown) => formatCandleTime(Number(time), true),
+        },
+        crosshair: { mode: lw.CrosshairMode.Magnet },
+        handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+        handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: false, axisDoubleClickReset: true },
+      });
+      const series = c.addSeries(lw.CandlestickSeries, {
+        upColor: up,
+        downColor: down,
+        wickUpColor: up,
+        wickDownColor: down,
+        borderVisible: false,
+        priceLineVisible: true,
+        priceLineStyle: lw.LineStyle.Dotted,
+      });
+      c.subscribeCrosshairMove((param) => {
+        const t = typeof param.time === "number" ? param.time : null;
+        hoverRef.current(t === null ? null : latest.current.find((k) => k.time === t) ?? null);
+      });
+      chart.current = {
+        setCandles: (list) => {
+          series.setData(
+            list.map((k) => ({ time: k.time as import("lightweight-charts").UTCTimestamp, open: k.open, high: k.high, low: k.low, close: k.close })),
+          );
+          c.timeScale().fitContent();
+        },
+        remove: () => c.remove(),
+      };
+      setReady(true);
+    });
+    return () => {
+      disposed = true;
+      chart.current?.remove();
+      chart.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (ready) chart.current?.setCandles(candles);
+  }, [ready, candles]);
+
+  return (
+    <div className="relative h-[220px]">
+      {!ready && <Skeleton className="absolute inset-0 rounded-xl" />}
+      <div ref={box} aria-label="캔들 차트" role="img" className={cn("absolute inset-0", ready && "animate-fade")} />
+    </div>
+  );
+}

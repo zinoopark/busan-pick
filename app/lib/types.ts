@@ -167,6 +167,9 @@ export type MarketItem = {
 
 export type TradeSide = "buy" | "sell";
 
+/** 풀 값의 흐름(차트): 풀을 건드린 거래 하나의 거래 직후 값(풀 KRW ÷ 풀 토큰). t는 블록 시각(초) */
+export type PricePoint = { t: number; price: number; signature: string };
+
 export type TradeQuote = {
   side: TradeSide;
   qty: number;

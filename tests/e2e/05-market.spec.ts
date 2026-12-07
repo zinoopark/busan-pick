@@ -22,6 +22,22 @@ test("5.5 마켓 목록: 가게 토큰은 공모가 대비, 묶음 상품은 기
   expect(text).toMatch(/▲\s*\+?\d/); // 한국 관례: 상승 ▲
 });
 
+test("5.5 값의 흐름: 거래 중인 가게는 풀 거래로 만든 캔들 차트, 마지막 종가 = 지금 값 (S16)", async ({ page }) => {
+  await signup(page);
+  await page.goto("/invest/market/bonjeon");
+  const main = page.locator("main");
+  await expect(page.getByRole("heading", { name: "값의 흐름" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "캔들 차트" }).locator("canvas").first()).toBeVisible();
+  await expect(main).toContainText(/풀 거래 [\d,]+건으로 만든 캔들/);
+  // 캔들 크기 고르기
+  for (const label of ["1분", "15분", "1시간", "1일"]) await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
+  // 마지막 캔들의 종가는 지금 값(반올림)과 같다
+  const text = (await main.innerText()).replace(/\s+/g, " ");
+  const now = Number(/지금 값 ([\d,]+)\s*원/.exec(text)![1].replaceAll(",", ""));
+  const close = Number(/종가 ([\d,]+)/.exec(text)![1].replaceAll(",", ""));
+  expect(close).toBe(now);
+});
+
 test("5.5 묶음 상품 화면: 묶인 가게 셋, DB증권 풀, 수수료 0.3% (S18)", async ({ page }) => {
   await signup(page);
   await page.goto("/invest/market/hotteok");

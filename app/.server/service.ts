@@ -7,6 +7,7 @@ import type {
   ItoNotice,
   MarketItem,
   PayTarget,
+  PricePoint,
   PlaceDetail,
   PlaceSummary,
   Portfolio,
@@ -58,6 +59,8 @@ export interface BusanPickService {
 
   // 마켓 (S12, S16~S19)
   listMarket(viewerId: string): Promise<MarketItem[]>;
+  /** 값의 흐름(차트): 풀을 건드린 거래마다 거래 직후 값, 오래된 것부터 */
+  getPriceHistory(viewerId: string, marketId: string): Promise<PricePoint[]>;
   getMarketItem(viewerId: string, marketId: string): Promise<MarketItem | null>;
   quote(
     viewerId: string,

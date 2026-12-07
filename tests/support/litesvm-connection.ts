@@ -781,4 +781,27 @@ export class LiteSvmConnection {
     const l = this.chain.landedTx(signature);
     return l ? this.chain.toResponse(l) : null;
   }
+
+  /** 이 계정을 쓴 거래의 서명(최신이 먼저). before면 그보다 오래된 것부터, until이면 그 서명 앞(더 새것)까지 */
+  async getSignaturesForAddress(
+    address: KeyLike,
+    opts: { before?: string; until?: string; limit?: number } = {},
+    _c?: unknown,
+  ) {
+    await this.enter("getSignaturesForAddress", [address, opts]);
+    const key = keyOf(address).toBase58();
+    const out: { signature: string; slot: number; err: RpcTxError | null; memo: null; blockTime: number; confirmationStatus: "confirmed" }[] = [];
+    let started = !opts.before;
+    for (const l of [...this.chain.landed()].reverse()) {
+      if (!started) {
+        if (l.signature === opts.before) started = true;
+        continue;
+      }
+      if (opts.until && l.signature === opts.until) break;
+      if (!parseTx(l.raw).accountKeys.some((k) => k.toBase58() === key)) continue;
+      out.push({ signature: l.signature, slot: l.slot, err: l.err, memo: null, blockTime: l.blockTime, confirmationStatus: "confirmed" });
+      if (out.length >= (opts.limit ?? 1000)) break;
+    }
+    return out;
+  }
 }
