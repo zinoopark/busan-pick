@@ -339,8 +339,33 @@ export async function trade(s: SessionRow, id: string, side: TradeSide, qty: num
     limit: side === "buy" ? Math.ceil(q.krw * 1.02) : Math.floor(q.krw * 0.98),
   });
   const sig = await sendIxs([ensureAtaIx(mint, tourist.publicKey), ensureAtaIx(pk(reg.krwMint), tourist.publicKey), ix], [tourist]);
-  await getDb().insert(txs).values({ sessionId: s.id, kind: "trade", label: "마켓 거래", signature: sig, meta: { marketId: id, side, qty, krw: q.krw } });
-  return { txs: [{ signature: sig, label: "마켓 거래", explorerUrl: explorerTxUrl(sig) }], quote: q };
+  // 같은 풀을 여러 사람이 같이 쓰므로, 낸(받은) 금액은 견적이 아니라 체인에 기록된 실제 금액으로
+  const actual = await krwDeltaInTx(sig, tourist.publicKey.toBase58(), reg.krwMint);
+  const paid = actual === null ? q.krw : Math.abs(actual);
+  const [after] = await P.fetchReserves([mint]);
+  const result: TradeQuote = {
+    ...q,
+    krw: paid,
+    fee: Math.round((q.fee * paid) / Math.max(1, q.krw)),
+    priceAfter: after ? after.krw / after.share : q.priceAfter,
+  };
+  await getDb().insert(txs).values({ sessionId: s.id, kind: "trade", label: "마켓 거래", signature: sig, meta: { marketId: id, side, qty, krw: paid, quotedKrw: q.krw } });
+  return { txs: [{ signature: sig, label: "마켓 거래", explorerUrl: explorerTxUrl(sig) }], quote: result };
+}
+
+/** 거래 기록(pre/postTokenBalances)에서 owner의 KRW 변화량. 아직 못 읽으면 null */
+async function krwDeltaInTx(signature: string, owner: string, krwMint: string): Promise<number | null> {
+  const { withRpc } = await import("./chain/connection");
+  for (let i = 0; i < 6; i++) {
+    const tx = await withRpc((c) => c.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 })).catch(() => null);
+    if (tx?.meta) {
+      const pick = (list: typeof tx.meta.postTokenBalances) =>
+        Number(list?.find((b) => b.owner === owner && b.mint === krwMint)?.uiTokenAmount.amount ?? 0);
+      return pick(tx.meta.postTokenBalances) - pick(tx.meta.preTokenBalances);
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return null;
 }
 
 // ─── 내 자산 ──────────────────────────────────────────────────

@@ -27,3 +27,7 @@ anchor/test-ledger/
 *.pem
 *.log
 *.tsbuildinfo
+
+# 테스트 결과
+test-results/
+playwright-report/

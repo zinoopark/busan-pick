@@ -14,7 +14,12 @@
     "db:push": "drizzle-kit push",
     "e2e": "node --env-file=.env.local --import tsx scripts/e2e.ts",
     "prd-cases": "node --env-file=.env.local --import tsx scripts/prd-cases.ts",
-    "mobile": "node --env-file=.env.local --import tsx tests/mobile/run.ts"
+    "mobile": "node --env-file=.env.local --import tsx tests/mobile/run.ts",
+    "test": "pnpm test:contract && playwright test",
+    "test:e2e": "playwright test --project=iphone --project=pixel",
+    "test:chain": "playwright test --project=chain",
+    "test:contract": "cd anchor && cargo test",
+    "test:report": "playwright show-report"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",
@@ -46,6 +51,7 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@react-router/dev": "7.18.7",
     "@react-router/fs-routes": "7.18.7",
     "@tailwindcss/vite": "^4.3.5",

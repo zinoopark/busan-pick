@@ -10,7 +10,7 @@ import {
   type VersionedTransaction,
 } from "@solana/web3.js";
 
-import idl from "../../../anchor/idl/busan_pick.json";
+import idl from "../../../anchor/idl/busan_pick.json" with { type: "json" };
 import type { BusanPick } from "../../../anchor/idl/busan_pick";
 import { connection } from "./chain/connection";
 import { opsKeypair } from "./chain/keys";
