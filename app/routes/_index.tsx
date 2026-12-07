@@ -1,3 +1,14 @@
+// S01 시작: 흉내 로그인(누르면 바로 가입). docs/DECISIONS.md "계정, 지갑, 회차"
+import { Coins, Heart, Wallet, type LucideIcon } from "lucide-react";
+import { Form, redirect, useNavigation } from "react-router";
+
+import { getService } from "~/.server/service";
+import { readViewerId, serializeViewerId } from "~/.server/viewer";
+import { DemoBanner } from "~/components/demo-banner";
+import { GoogleButton } from "~/components/google-button";
+import { AppIcon, Logo } from "~/components/logo";
+import { PhoneFrame } from "~/components/phone-frame";
+
 import type { Route } from "./+types/_index";
 
 export function meta({}: Route.MetaArgs) {
@@ -7,10 +18,66 @@ export function meta({}: Route.MetaArgs) {
   ];
 }
 
-export default function Home() {
+export async function loader({ request }: Route.LoaderArgs) {
+  const viewerId = await readViewerId(request);
+  if (viewerId) {
+    const service = await getService();
+    const viewer = await service.getViewer(viewerId);
+    if (viewer) throw redirect(viewer.verified ? "/wallet" : "/verify");
+  }
+  return null;
+}
+
+export async function action({}: Route.ActionArgs) {
+  const service = await getService();
+  const viewer = await service.createViewer();
+  return redirect("/verify", {
+    headers: { "Set-Cookie": await serializeViewerId(viewer.id) },
+  });
+}
+
+const FEATURES: { icon: LucideIcon; text: string }[] = [
+  { icon: Wallet, text: "USDC를 KRW로 바꿔 가게에서 QR로 결제해요" },
+  { icon: Heart, text: "좋아요를 먼저 누른 가게에 우선 청약해요" },
+  { icon: Coins, text: "떠난 뒤에도 가게 토큰으로 배당을 받아요" },
+];
+
+export default function Start() {
+  const navigation = useNavigation();
+  const busy = navigation.state !== "idle";
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[430px] items-center justify-center">
-      <h1 className="text-3xl font-bold">부산픽</h1>
-    </main>
+    <PhoneFrame>
+      <DemoBanner />
+      <main className="flex flex-1 flex-col px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <div className="flex flex-1 flex-col justify-center gap-9 py-10">
+          <AppIcon className="size-16 text-[1.75rem]" />
+          <div>
+            <Logo className="text-[40px] leading-none" />
+            <p className="mt-2 text-[15px] font-medium text-muted-foreground">Busan Pick</p>
+            <p className="mt-5 text-[24px] leading-snug font-bold tracking-tight">
+              부산에서 쓰는 여행 지갑,
+              <br />
+              좋아한 맛집에 투자까지
+            </p>
+          </div>
+          <ul className="flex flex-col gap-3.5">
+            {FEATURES.map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-3 text-[15px] font-medium">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
+                  <Icon aria-hidden className="size-[18px]" />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Form method="post" className="flex flex-col gap-3">
+          <GoogleButton loading={busy} />
+          <p className="text-center text-[12px] text-muted-foreground">
+            시연용 로그인: 실제 구글 계정에 연결되지 않습니다
+          </p>
+        </Form>
+      </main>
+    </PhoneFrame>
   );
 }
