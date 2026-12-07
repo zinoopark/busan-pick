@@ -22,6 +22,9 @@
 ## 명령
 - `pnpm dev` / `pnpm typecheck` / `pnpm build`
 - `pnpm seed <base|places|shared>` — devnet과 DB에 미리 놓아 둘 것(다시 돌려도 있는 것은 건너뜀)
+- `pnpm seed reset-prices` — 공유 가게·바스켓 값을 처음 값으로(데모데이 전)
+- `pnpm health` — 상태 점검: SOL·RPC·DB·멈춘 단계·카카오·프로덕션·공유 가게 값·Vercel 오류(최근 1시간)
+- `pnpm test`(SOL 안 씀) / `pnpm test:sol`(SOL 씀, 약 0.3) / `pnpm test:all` — docs/TESTING.md
 - `pnpm e2e` — 시나리오 11단계를 진짜 서비스로 끝까지(20개, 약 13,000 KRW, 배당 2,000 확인)
 - `pnpm prd-cases` — PRD 1.4의 시나리오 밖 세 경우를 devnet에서 → `docs/DEVNET_PRD_1_4.md`
 - `bash scripts/deploy.sh` — Vercel 프로덕션 배포(busanpick.vercel.app). 깃 메타데이터 없이 올린다: 커밋 작성자 이메일을 Vercel이 팀원으로 못 알아보면 빌드가 거절되기 때문.
@@ -30,4 +33,6 @@
 - 로컬 서버 코드는 `.env.local`을 `node --env-file`로 읽는다. `BUSANPICK_SERVICE=real`이면 진짜 서비스, 없으면 가짜.
 - ops 지갑(배포·어드민·수수료): `D1abZzsPvFzPD9P41FRW6EJsxpHu26aFBfr2cggGaZX2`. 회차 하나에 0.1 SOL 안쪽.
 - 프로그램 `G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg`(devnet). 업그레이드는 `anchor/`에서 `anchor program deploy --no-idl`, IDL 갱신은 program-metadata 0.11.0.
+- 남용 막기(app/.server/limits.ts): 가입·[처음으로]·[다음 단계로]·시연용 충전을 IP 해시·참가자·전체 기준으로 시간 창 안에서 센다. ops 지갑이 1 SOL 아래면 거래가 드는 동작을 막는다. 테스트는 SESSION_SECRET에서 만든 토큰 헤더로 횟수 제한만 건너뛴다.
+- 데모 영상 촬영 순서: docs/DEMO_SCRIPT.md
 - Vercel 런타임이 ESM 전용 `uuid@14`를 require하지 못해 `pnpm.overrides`로 `rpc-websockets>uuid`를 11.1.1로 고정했다.

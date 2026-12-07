@@ -8,8 +8,8 @@ devnet에서 거래를 보내는 테스트는 서버 ops 지갑이 수수료와 
 
 | 명령 | SOL | 묶음 | 걸린 시간 |
 |---|---|---|---|
-| `pnpm test` | **안 씀** | 계약 단위 테스트 14개 + `pnpm test:free` 18개 | 약 1분(계약 빌드 제외) |
-| `pnpm test:free` | **안 씀** | 화면·체인 읽기 테스트 18개 | 30초 |
+| `pnpm test` | **안 씀** | 계약 단위 테스트 14개 + `pnpm test:free` 23개 | 약 1분(계약 빌드 제외) |
+| `pnpm test:free` | **안 씀** | 화면·체인 읽기 테스트 18개 + 남용 막기 5개 | 40초 |
 | `pnpm test:sol` | **씀**(한 번에 약 0.32 SOL) | 거래를 보내는 테스트 14개. 시작 전에 ops 지갑에 1 SOL 이상 있는지 보고, 모자라면 시작하지 않는다 | 약 2분 |
 | `pnpm test:all` | 씀 | 위 모두 | 약 4분 |
 | `pnpm test:contract` | 안 씀 | 계약 단위 테스트만(`anchor build` 후 LiteSVM, devnet 안 씀) | 빌드 뒤 1초 |
@@ -28,7 +28,7 @@ BASE_URL=http://localhost:5173 pnpm test:free   # 로컬 서버에 대고
 - 화면 테스트는 화면 글만 보지 않고 **체인 잔액과 거래 확정**까지 확인한다. 화면에 나온 "검증 기록 보기" 링크의 거래 서명을 devnet에서 조회해 성공으로 확정됐는지 본다.
 - ops 지갑 잔액: `solana balance D1abZzsPvFzPD9P41FRW6EJsxpHu26aFBfr2cggGaZX2 -u devnet`
 
-### SOL이 안 드는 테스트 (18 + 계약 14)
+### SOL이 안 드는 테스트 (23 + 계약 14)
 
 | 파일 | 테스트 |
 |---|---|
@@ -39,6 +39,7 @@ BASE_URL=http://localhost:5173 pnpm test:free   # 로컬 서버에 대고
 | `06-demo-control` | 모든 화면의 시연 버튼과 띠, 시트 내용 |
 | `07-camera` (Pixel) | 카메라로 결제 QR 찍기 → 금액 화면 |
 | `chain/tokens` | 토큰 이름(Metaplex)·소수 자리 / 바스켓·가게 토큰 이름 / STO 발행 권한은 계약에만 |
+| `chain/limits` | 남용 막기: IP 한도 / 참가자의 [처음으로] 한도 / SOL 하한 / 실제 규칙 값 / 테스트용 우회 토큰 |
 | `anchor/.../test_busan_pick.rs` | 계약 규칙 14개(LiteSVM, 로컬) |
 
 ### SOL이 드는 테스트 (14, `@sol`)
@@ -84,13 +85,13 @@ BASE_URL=http://localhost:5173 pnpm test:free   # 로컬 서버에 대고
 | **1.4 시나리오 밖 기능** | 다른 지갑에서 USDC 입금 / 70% 모집 → 취소·전액 반환·발행 0·상장 불가 / 초과 청약 비례 배정(우선 12,000→6,000, 일반 40,000→24,000), 깎인 우선 몫은 일반으로 안 넘어감 / 정확히 80%면 발행 | `tests/chain/prd-1-4.spec.ts` |
 | 7장 규칙 전체(계약) | 데모 숫자 그대로의 전 과정, 비례 배정, 80% 경계, AMM 식(Uniswap V2), 배당(풀 몫은 LP에게), 이중 지급 거절, 권한 | `anchor/programs/busan_pick/tests/test_busan_pick.rs` (`pnpm test:contract`) |
 
-## 마지막 실행 결과 (2026-12-07, 프로덕션 busanpick.vercel.app · devnet)
+## 마지막 실행 결과 (2026-12-07 저녁, 프로덕션 busanpick.vercel.app · devnet)
 
 | 묶음 | 결과 |
 |---|---|
-| `pnpm test:free` | **18개 통과**, 30초. ops 지갑 잔액 전후 같음(8,068,285,412 lamports) |
-| `pnpm test:sol` | **14개 통과**, 2분 6초. 화면 테스트와 체인 테스트를 동시에 돌린 상태로. 0.322 SOL 씀(7.721 → 7.399) |
-| `pnpm test:contract` | **14개 통과**(main에서 새로 빌드) |
+| `pnpm test:free` | **23개 통과**, 37초. ops 지갑 잔액 전후 같음(7,345,442,312 lamports) |
+| `pnpm test:sol` | **14개 통과**, 1분 54초. 0.322 SOL 씀. 시나리오 11단계 테스트는 iPhone 52초·Pixel 52초(단계 묶음 전에는 78초·60초) |
+| `pnpm test:contract` | **14개 통과**(main에서 새로 빌드). devnet의 계약은 이 빌드와 바이트 단위로 같다 |
 
 테스트를 만들며 찾아 고친 것 둘:
 - 체인 테스트가 시연용 지갑을 쓰면, 같은 때 도는 화면 테스트의 청약이 잔액을 바꿔 비교가 어긋났다. 체인 테스트는 매번 새로 만든 전용 지갑을 쓴다.
