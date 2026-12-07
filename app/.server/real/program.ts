@@ -1,5 +1,6 @@
 // 계약(busan_pick)의 명령 만들기와 계정 읽기. IDL: anchor/idl/busan_pick.json
-import { AnchorProvider, BN, Program } from "@anchor-lang/core";
+import { AnchorProvider, Program } from "@anchor-lang/core";
+import BN from "bn.js";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import {
   PublicKey,
