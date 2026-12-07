@@ -13,7 +13,8 @@
     "seed": "node --env-file=.env.local --import tsx scripts/seed.ts",
     "db:push": "drizzle-kit push",
     "e2e": "node --env-file=.env.local --import tsx scripts/e2e.ts",
-    "prd-cases": "node --env-file=.env.local --import tsx scripts/prd-cases.ts"
+    "prd-cases": "node --env-file=.env.local --import tsx scripts/prd-cases.ts",
+    "mobile": "node --env-file=.env.local --import tsx tests/mobile/run.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",
@@ -50,9 +51,12 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/bn.js": "^5.2.0",
     "@types/node": "^24",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "0.31.11",
+    "playwright": "1.65.2",
+    "qrcode": "^1.5.4",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
