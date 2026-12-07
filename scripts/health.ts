@@ -3,7 +3,7 @@
 // 하나라도 ❌이면 종료 코드 1.
 import { execFileSync } from "node:child_process";
 import { Connection, PublicKey } from "@solana/web3.js";
-import { and, count, gt, isNotNull, lt, sql } from "drizzle-orm";
+import { and, count, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 import { opsKeypair } from "../app/.server/real/chain/keys";
 import { BUNDLE, SHARED_SHOPS } from "../app/.server/real/config";
@@ -55,7 +55,13 @@ async function checkDb() {
     db
       .select({ n: count() })
       .from(schema.sessions)
-      .where(and(isNotNull(schema.sessions.running), lt(schema.sessions.runningSince, new Date(Date.now() - 4 * 60_000)))),
+      // 4분 넘게 '도는 중'이거나, 시작 시각 없이 '도는 중'만 남은 회차(예전 코드의 진행 상황 쓰기가 늦게 닿은 경우)
+      .where(
+        and(
+          isNotNull(schema.sessions.running),
+          or(isNull(schema.sessions.runningSince), lt(schema.sessions.runningSince, new Date(Date.now() - 4 * 60_000))),
+        ),
+      ),
   ]);
   add("✅", "DB", `참가자 ${v.n}명, 지난 24시간 회차 ${s.n}개·[다음 단계로] ${a.n}번`);
   add(Number(stuck.n) === 0 ? "✅" : "⚠️", "멈춘 단계", Number(stuck.n) === 0 ? "없음" : `${stuck.n}개 회차가 4분 넘게 '도는 중'(다시 누르면 이어서 돈다)`);
