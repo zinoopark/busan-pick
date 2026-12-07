@@ -2,8 +2,17 @@
 import { Check } from "lucide-react";
 
 import { Progress } from "~/components/ui/progress";
-import type { ItoStage, ItoStatus } from "~/lib/types";
+import type { ItoStage, ItoStatus, LiquidityMethod, MySubscription } from "~/lib/types";
 import { cn } from "~/lib/utils";
+
+/** 상장 뒤 유동성 공급 방식(PRD 7.6) */
+export const LIQUIDITY_LABEL: Record<LiquidityMethod, string> = {
+  lending: "DB증권(가게가 물량 대여)",
+  direct: "가게 직접",
+};
+
+export const periodLabel = (period: MySubscription["period"]) =>
+  period === "priority" ? "우선 청약" : "일반 청약";
 
 const chipBase =
   "inline-flex h-6 w-fit shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold whitespace-nowrap";

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="15" fill="#8433F2"/>
+  <!-- "픽": 글꼴 없이도 같게 보이도록 선으로 그린 글자 -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- ㅍ -->
+    <path d="M13.5 15.5H35.5"/>
+    <path d="M20 15.5V29.5"/>
+    <path d="M29 15.5V29.5"/>
+    <path d="M12.5 29.5H36.5"/>
+    <!-- ㅣ -->
+    <path d="M45.5 11.5V36.5"/>
+    <!-- ㄱ -->
+    <path d="M17 42.5H45.5V54"/>
+  </g>
+</svg>
