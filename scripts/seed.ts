@@ -4,6 +4,7 @@
 //   pnpm seed places  — 시연 가게를 카카오에서 찾아 places 표에 넣는다(KAKAO_REST_API_KEY 필요)
 //   pnpm seed shared  — 공유 가게의 ITO·풀·값(계약 배포 뒤, onchain-seed.ts)
 //   pnpm seed reset-prices — 공유 가게·바스켓 값을 처음 값으로(데모데이 전)
+import { pathToFileURL } from "node:url";
 import { Keypair, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { sql } from "drizzle-orm";
 
@@ -48,7 +49,7 @@ async function tryLoad(): Promise<ChainRegistry | null> {
   }
 }
 
-async function base() {
+export async function base() {
   const ops = opsKeypair();
   const sol = (await connection().getBalance(ops.publicKey)) / LAMPORTS_PER_SOL;
   console.log(`ops ${ops.publicKey.toBase58()} : ${sol} SOL`);
@@ -142,20 +143,23 @@ async function seedPlaces() {
   }
 }
 
-const cmd = process.argv[2];
+// 테스트 하네스(tests/support/harness.ts)가 base()를 가져다 쓰므로, 명령은 이 파일을 직접 돌릴 때만
+const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const cmd = isMain ? process.argv[2] : "";
 const run = {
   base,
   places: seedPlaces,
   shared: async () => (await import("./onchain-seed")).shared(),
   "reset-prices": async () => (await import("./onchain-seed")).resetPrices(),
 }[cmd ?? ""];
-if (!run) {
+if (isMain && !run) {
   console.log("사용법: pnpm seed <base|places|shared|reset-prices>");
   process.exit(1);
 }
-run!()
-  .then(() => process.exit(0))
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  });
+if (isMain)
+  run!()
+    .then(() => process.exit(0))
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    });

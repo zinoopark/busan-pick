@@ -189,9 +189,9 @@ test("ITO 한 바퀴: 토큰·공고·우선/일반 청약·배정·상장·풀�
   console.log(`[smoke] ITO 한 바퀴 ${ms}ms, sendRawTransaction ${sends}번, 부팅 ${JSON.stringify(h.timings)}`);
 });
 
-// ─── 오류 주입과 관찰: 지금의 sendIxs(connection.ts) ─────────────────────────
-// withRpc가 함수 전체(블록해시 받기 → 서명 → 보내기 → 확인)를 다시 돈다. 같은 RPC에서는 블록해시 캐시(20초) 때문에
-// 같은 바이트가 되어 "already been processed"로 실패하고, 예비 RPC로 넘어가면 그 RPC의 새 블록해시로 다시 서명해 한 번 더 실행된다.
+// ─── 오류 주입: 거래 보내기(connection.ts sendIxs) ─────────────────────────
+// 한 번 서명한 바이트만 보내고, 막히면 같은 바이트를 다른 RPC로, 상태도 다른 RPC에서 묻는다. 그래서 한 번만 실행된다.
+// (고치기 전에는 withRpc가 함수 전체를 다시 돌아, 예비 RPC가 새 블록해시로 다시 서명해 두 번 실행됐다.)
 // RPC 2개 = 프로덕션(SOLANA_RPC_URL + 공개 devnet), RPC 1개 = SOLANA_RPC_URL이 없을 때.
 
 type Observed = {
@@ -241,31 +241,22 @@ const status429 = () => {
   h.rpc.faults.statusErrorsLeft = 1; // 다음 상태 조회 한 번이 429
 };
 
-test("오류 주입: 거래가 들어간 뒤 상태 조회 429 — 지금 sendIxs가 하는 일을 기록", async () => {
-  for (const [rpcs, amount] of [[2, 1_000n], [1, 2_000n]] as const) {
+test("오류 주입: 거래가 들어간 뒤 상태 조회 429 — RPC가 하나든 둘이든 한 번만 실행되고 성공한다", async () => {
+  for (const [rpcs, amount] of [[2, 3_000n], [1, 4_000n]] as const) {
     const o = await observeSend(rpcs, amount, status429);
     expect(h.rpc.faults.statusErrorsLeft).toBe(0); // 429가 실제로 났다
     record("status429", o);
-  }
-});
-
-test("회귀: 상태 조회 429가 나도 한 번만 실행되고 sendIxs는 성공한다", async () => {
-  // 지금은 실패가 맞다(위 기록). sendIxs가 고쳐지면 "expected to fail"로 빨개진다. 그때 아래 test.fail 줄을 지운다.
-  test.fail(true, "알려진 문제: 지금의 sendIxs는 429 뒤에 다시 서명해 보낸다");
-  for (const [rpcs, amount] of [[2, 3_000n], [1, 4_000n]] as const) {
-    const o = await observeSend(rpcs, amount, status429);
     expect({ rpcs, resolved: o.resolved, executions: o.executions }).toEqual({ rpcs, resolved: true, executions: 1 });
   }
 });
 
-test("관찰: 같은 명령을 20초 안에 두 번 보내면 — 블록해시 캐시 때문에 두 번째가 같은 바이트", async () => {
-  // 예: 같은 가게에 같은 금액을 두 번 결제, 시연용 충전 두 번. 주 RPC는 두 번째를 "already been processed"로 거절하고,
-  // RPC가 둘이면 예비 RPC가 새 블록해시로 다시 서명해 실행한다(그래서 결과가 RPC 수에 따라 다르다).
-  for (const [rpcs, amount] of [[2, 500n], [1, 600n]] as const) {
-    const target = h.wallets.demo[8].publicKey;
-    await sendIxs(mintToIxs(h.krwMint, target, amount)); // 첫 번째: 주 RPC의 블록해시 캐시를 쓴다
-    h.chain.advanceBlocks(1); // 두 번 누르는 사이에 슬롯 하나는 지난다(캐시된 블록해시는 그대로 유효)
-    record("same-ixs", await observeSend(rpcs, amount, () => {}, target)); // 두 번째만 잰다
+test("오류 주입: 들어간 뒤 응답을 잃어도(fetch failed) 같은 바이트만 다시 보내 한 번만 실행된다", async () => {
+  for (const [rpcs, amount] of [[2, 5_000n], [1, 6_000n]] as const) {
+    const o = await observeSend(rpcs, amount, () => {
+      h.rpc.faults.sendThrowsAfterLanding = 1;
+    });
+    record("lost-response", o);
+    expect({ rpcs, resolved: o.resolved, executions: o.executions }).toEqual({ rpcs, resolved: true, executions: 1 });
   }
 });
 

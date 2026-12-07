@@ -135,9 +135,8 @@ export async function resetPrices() {
   }
 }
 
-export async function shared() {
-  const reg = await loadRegistry(true);
-  const ops = opsKeypair();
+/** 계약 준비: registry에 프로그램 주소, config 초기화(KRW 민트), 시연용 지갑 KRW. 테스트 하네스도 이것을 쓴다 */
+export async function prepareProgram(reg: ChainRegistry) {
   if (!reg.programId) {
     reg.programId = P.programId().toBase58();
     await saveRegistry(reg);
@@ -145,8 +144,13 @@ export async function shared() {
   if (!(await P.configExists())) {
     log("config 초기화", explorerTxUrl(await sendIxs([await P.ixInitialize(pk(reg.krwMint))])));
   }
-  log("ops", ops.publicKey.toBase58());
   await ensureDemoKrw(reg);
+}
+
+export async function shared() {
+  const reg = await loadRegistry(true);
+  log("ops", opsKeypair().publicKey.toBase58());
+  await prepareProgram(reg);
   if (!reg.shared.bonjeon) await fullIto(reg, "bonjeon");
   if (!reg.shared.choryang) await fullIto(reg, "choryang");
   if (!reg.shared.kalguksu) await kalguksu(reg);

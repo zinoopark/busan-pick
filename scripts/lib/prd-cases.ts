@@ -50,11 +50,14 @@ export async function externalDeposit(ctx: CaseCtx) {
   const outsider = Keypair.generate(); // 앱 밖의 지갑(예: 관광객 본인의 다른 지갑)
   const tourist = Keypair.generate().publicKey; // 앱이 만든 관광객 지갑 주소라고 본다
   const amount = 100n * 10n ** BigInt(USDC_DECIMALS);
-  ctx.log?.("외부 지갑이 목업 USDC 100을 얻음", await sendIxs(mintToIxs(ctx.usdcMint, outsider.publicKey, amount)));
-  ctx.log?.(
-    "외부 지갑 → 관광객 지갑 주소로 USDC 100 전송",
-    await sendIxs([ensureAtaIx(ctx.usdcMint, tourist), transferIx(ctx.usdcMint, USDC_DECIMALS, outsider.publicKey, tourist, amount)], [outsider]),
+  // 보내기를 log?.() 인자 안에 두면 log가 없을 때 보내지도 않는다(선택적 호출은 인자를 계산하지 않는다)
+  const got = await sendIxs(mintToIxs(ctx.usdcMint, outsider.publicKey, amount));
+  ctx.log?.("외부 지갑이 목업 USDC 100을 얻음", got);
+  const sent = await sendIxs(
+    [ensureAtaIx(ctx.usdcMint, tourist), transferIx(ctx.usdcMint, USDC_DECIMALS, outsider.publicKey, tourist, amount)],
+    [outsider],
   );
+  ctx.log?.("외부 지갑 → 관광객 지갑 주소로 USDC 100 전송", sent);
   const [balance] = await balances(tourist, [ctx.usdcMint]);
   return { amount, balance };
 }

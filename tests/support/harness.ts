@@ -3,8 +3,8 @@
 //     (tests/fixtures/*.so: devnet에 배포된 바이너리를 `pnpm fixtures`로 내려받은 것)
 //  2) RPC 두 개(주·예비)를 connections()에 끼운다(useConnectionsForTests). 프로덕션의 SOLANA_RPC_URL + 공개 devnet 자리
 //  3) PGlite에 앱 스키마를 만들어 getDb()에 끼운다(useDbForTests)
-//  4) 시드를 앱 함수로: scripts/seed.ts base(KRW·USDC 토큰과 이름, 서버 보관 지갑, 처음 잔액)
-//     + scripts/onchain-seed.ts shared의 앞부분(programId 기록, config 초기화, 시연용 지갑 KRW)
+//  4) 시드는 진짜 스크립트 함수로: scripts/seed.ts base()(KRW·USDC 토큰과 이름, 서버 보관 지갑, 처음 잔액)
+//     + scripts/onchain-seed.ts prepareProgram()(programId 기록, config 초기화, 시연용 지갑 KRW)
 //     + 시연 가게 places 행(카카오 대신 고정값). seedSharedShops()는 onchain-seed.ts의 shared()를 그대로 돌린다.
 //
 // 앱 모듈이 모듈 안에 캐시를 둔다(program.ts의 Program·KRW 민트, keys.ts의 ops 키, registry.ts의 registry).
@@ -19,20 +19,19 @@ import { type Connection, Keypair, LAMPORTS_PER_SOL, type PublicKey } from "@sol
 import { fileURLToPath } from "node:url";
 
 import { sendIxs, useConnectionsForTests } from "../../app/.server/real/chain/connection";
-import { encryptSecret, opsKeypair } from "../../app/.server/real/chain/keys";
-import { balances, createMintIxs, ensureAtaIx, mintToIxs } from "../../app/.server/real/chain/tokens";
+import { opsKeypair } from "../../app/.server/real/chain/keys";
+import { mintToIxs } from "../../app/.server/real/chain/tokens";
 import {
   BUNDLE,
   DEMO_WALLET_COUNT,
   JAEMO,
-  KRW_DECIMALS,
   SHARED_SHOPS,
-  TOKEN_META,
-  USDC_DECIMALS,
 } from "../../app/.server/real/config";
 import { getDb, schema, useDbForTests } from "../../app/.server/real/db";
 import * as P from "../../app/.server/real/program";
-import { type ChainRegistry, loadRegistry, pk, saveRegistry, type StoredWallet } from "../../app/.server/real/registry";
+import { type ChainRegistry, loadRegistry, pk, saveRegistry, walletKeypair } from "../../app/.server/real/registry";
+import { prepareProgram } from "../../scripts/onchain-seed";
+import { base } from "../../scripts/seed";
 import { type ChainSnapshot, LiteSvmChain, LiteSvmConnection } from "./litesvm-connection";
 import { createPgliteDb, type TestDb } from "./pglite-db";
 
@@ -114,63 +113,9 @@ function placeRows() {
   ].map((p, i) => ({ ...p, address: "부산광역시(테스트 고정값)", lat: 35.1 + i * 0.001, lng: 129.03 + i * 0.001 }));
 }
 
-const stored = (k: Keypair): StoredWallet => ({ address: k.publicKey.toBase58(), enc: encryptSecret(k) });
-
-function chunk<T>(xs: T[], n: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
-  return out;
-}
-
 async function seedDbRows(reg: ChainRegistry) {
   await saveRegistry(reg);
   await getDb().insert(schema.places).values(placeRows()).onConflictDoNothing();
-}
-
-/** scripts/seed.ts base()와 같은 순서·같은 양 */
-async function seedBase(wallets: SeedWallets): Promise<ChainRegistry> {
-  const usdc = await createMintIxs({ ...TOKEN_META.usdc, decimals: USDC_DECIMALS });
-  const krw = await createMintIxs({ ...TOKEN_META.krw, decimals: KRW_DECIMALS });
-  await sendIxs(usdc.ixs, [usdc.mint]);
-  await sendIxs(krw.ixs, [krw.mint]);
-  const reg: ChainRegistry = {
-    programId: "",
-    usdcMint: usdc.mint.publicKey.toBase58(),
-    krwMint: krw.mint.publicKey.toBase58(),
-    wallets: {
-      exchange: stored(wallets.exchange),
-      dbsec: stored(wallets.dbsec),
-      shops: Object.fromEntries(Object.entries(wallets.shops).map(([k, w]) => [k, stored(w)])),
-      demo: wallets.demo.map(stored),
-    },
-    shared: {},
-  };
-  await seedDbRows(reg);
-
-  const usdcMint = pk(reg.usdcMint);
-  const krwMint = pk(reg.krwMint);
-  const ex = wallets.exchange.publicKey;
-  // 환전 지갑: KRW 10억, USDC 100만
-  await sendIxs([...mintToIxs(krwMint, ex, 1_000_000_000n), ...mintToIxs(usdcMint, ex, 1_000_000n * 10n ** 6n)]);
-  // KRW 계정: DB증권, 가게, 시연용 지갑
-  const owners = [wallets.dbsec, ...Object.values(wallets.shops), ...wallets.demo].map((k) => k.publicKey);
-  for (const group of chunk(owners, 6)) await sendIxs(group.map((o) => ensureAtaIx(krwMint, o)));
-  return reg;
-}
-
-/** scripts/onchain-seed.ts shared()의 앞부분: programId 기록, config 초기화, 시연용 지갑 KRW(ensureDemoKrw) */
-async function seedProgram(reg: ChainRegistry) {
-  reg.programId = P.programId().toBase58();
-  await saveRegistry(reg);
-  if (await P.configExists()) {
-    throw new Error("새 LiteSVM인데 config가 이미 있습니다. program.ts가 하네스보다 먼저 다른 연결로 만들어졌을 수 있습니다");
-  }
-  await sendIxs([await P.ixInitialize(pk(reg.krwMint))]);
-  const krw = pk(reg.krwMint);
-  const owners = reg.wallets.demo.map((w) => pk(w.address));
-  const bals = await Promise.all(owners.map((o) => balances(o, [krw]).then((b) => b[0])));
-  const short = owners.filter((_, i) => bals[i] < 1_000_000_000n);
-  for (const group of chunk(short, 5)) await sendIxs(group.flatMap((o) => mintToIxs(krw, o, 10_000_000_000n)));
 }
 
 // ─── 부팅 ────────────────────────────────────────────────────
@@ -207,16 +152,24 @@ async function boot(opts: HarnessOptions): Promise<Harness> {
   chain.airdrop(ops.publicKey, 10_000n * BigInt(LAMPORTS_PER_SOL)); // LiteSVM 금고는 100만 SOL
   captureWaitUntil();
 
-  const wallets: SeedWallets = {
-    exchange: Keypair.generate(),
-    dbsec: Keypair.generate(),
-    shops: Object.fromEntries(["jaemo", ...SHARED_SHOPS.map((s) => s.key)].map((k) => [k, Keypair.generate()])),
-    demo: Array.from({ length: DEMO_WALLET_COUNT }, () => Keypair.generate()),
-  };
-  let reg = await seedBase(wallets);
+  // 시드는 진짜 스크립트의 함수로: scripts/seed.ts base()(KRW·USDC 토큰과 이름, 서버 보관 지갑, 처음 잔액)
+  // + scripts/onchain-seed.ts prepareProgram()(programId, config 초기화, 시연용 지갑 KRW)
+  if (await P.configExists()) {
+    throw new Error("새 LiteSVM인데 config가 이미 있습니다. program.ts가 하네스보다 먼저 다른 연결로 만들어졌을 수 있습니다");
+  }
+  await base();
+  let reg = await loadRegistry(true);
+  await seedDbRows(reg);
   lap("seedBase");
-  await seedProgram(reg);
+  await prepareProgram(reg);
+  reg = await loadRegistry(true);
   lap("seedProgram");
+  const wallets: SeedWallets = {
+    exchange: walletKeypair(reg.wallets.exchange),
+    dbsec: walletKeypair(reg.wallets.dbsec),
+    shops: Object.fromEntries(Object.entries(reg.wallets.shops).map(([k, w]) => [k, walletKeypair(w)])),
+    demo: reg.wallets.demo.map(walletKeypair),
+  };
 
   let snap: { chain: ChainSnapshot; reg: ChainRegistry } = { chain: chain.snapshot(), reg: structuredClone(reg) };
   let sharedSeeded = false;
