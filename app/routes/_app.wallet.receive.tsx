@@ -3,6 +3,7 @@ import { ArrowLeftRight, CircleCheck, Copy } from "lucide-react";
 import { Link, useFetcher } from "react-router";
 import { toast } from "sonner";
 
+import { checkLimit } from "~/.server/limits";
 import { requireViewer } from "~/.server/viewer";
 import { AppBar } from "~/components/app-bar";
 import { CTAButton } from "~/components/buttons";
@@ -27,6 +28,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export async function action({ request }: Route.ActionArgs) {
   const { viewer, service } = await requireViewer(request);
+  const limit = await checkLimit(request, "topup", viewer.id);
+  if (!limit.ok) return { ok: false as const, error: limit.error };
   return service.demoTopUp(viewer.id);
 }
 

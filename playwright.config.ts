@@ -2,10 +2,15 @@
 //   pnpm test:e2e            모든 화면 테스트(iPhone 15 WebKit + Pixel 7 Chromium)
 //   pnpm test:chain          devnet 체인 테스트(토큰 이름, PRD 1.4)
 //   BASE_URL=http://localhost:5173 pnpm test:e2e   로컬 서버에 대고
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+// 테스트는 한 컴퓨터(한 IP)에서 가입·단계를 많이 하므로 남용 막기의 횟수 제한을 건너뛴다(app/.server/limits.ts).
+// 토큰은 서버 비밀값에서 만들어 밖에서는 알 수 없다. SOL 하한은 테스트에도 그대로 걸린다.
+const limitBypass = createHash("sha256").update(`${process.env.SESSION_SECRET ?? ""}:limit-bypass`).digest("hex");
 
 const FAKE_CAMERA = "test-results/pay-qr.y4m";
 
@@ -24,6 +29,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.BASE_URL ?? "https://busanpick.vercel.app",
     locale: "ko-KR",
+    extraHTTPHeaders: { "x-busanpick-limit-bypass": limitBypass },
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     actionTimeout: 30_000,

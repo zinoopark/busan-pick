@@ -2,6 +2,7 @@
 //  GET  → 지금 시연 상태(DemoState). 단계가 도는 동안 running에 진행 상황.
 //  POST intent=advance → [다음 단계로]. 끝난 DemoState, 실패하면 { error }.
 //  POST intent=reset   → [처음으로]. 새 회차의 DemoState.
+import { checkLimit } from "~/.server/limits";
 import { readViewerId } from "~/.server/viewer";
 import { getService } from "~/.server/service";
 
@@ -28,6 +29,10 @@ export async function action({ request }: Route.ActionArgs) {
   const v = await viewerOrError(request);
   if ("error" in v) return v.error;
   const intent = (await request.formData()).get("intent");
+  if (intent === "reset" || intent === "advance") {
+    const limit = await checkLimit(request, intent, v.viewer.id);
+    if (!limit.ok) return Response.json({ error: limit.error }, { status: 429, headers: noStore });
+  }
   try {
     if (intent === "reset") {
       await v.service.resetDemo(v.viewer.id);

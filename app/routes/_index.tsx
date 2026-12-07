@@ -1,7 +1,8 @@
 // S01 시작: 흉내 로그인(누르면 바로 가입). docs/DECISIONS.md "계정, 지갑, 회차"
 import { Coins, Heart, Wallet, type LucideIcon } from "lucide-react";
-import { Form, redirect, useNavigation } from "react-router";
+import { data, Form, redirect, useActionData, useNavigation } from "react-router";
 
+import { checkLimit } from "~/.server/limits";
 import { getService } from "~/.server/service";
 import { readViewerId, serializeViewerId } from "~/.server/viewer";
 import { DemoBanner } from "~/components/demo-banner";
@@ -28,7 +29,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   return null;
 }
 
-export async function action({}: Route.ActionArgs) {
+export async function action({ request }: Route.ActionArgs) {
+  const limit = await checkLimit(request, "signup");
+  if (!limit.ok) return data({ error: limit.error }, { status: 429 });
   const service = await getService();
   const viewer = await service.createViewer();
   return redirect("/verify", {
@@ -45,6 +48,7 @@ const FEATURES: { icon: LucideIcon; text: string }[] = [
 export default function Start() {
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
+  const actionData = useActionData<typeof action>();
   return (
     <PhoneFrame>
       <DemoBanner />
@@ -73,6 +77,11 @@ export default function Start() {
         </div>
         <Form method="post" className="flex flex-col gap-3">
           <GoogleButton loading={busy} />
+          {actionData?.error && (
+            <p role="alert" className="text-center text-[13px] text-destructive">
+              {actionData.error}
+            </p>
+          )}
           <p className="text-center text-[12px] text-muted-foreground">
             시연용 로그인: 실제 구글 계정에 연결되지 않습니다
           </p>

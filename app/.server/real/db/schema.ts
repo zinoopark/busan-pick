@@ -1,6 +1,7 @@
 // Neon Postgres 스키마 (Drizzle). docs/DECISIONS.md "데이터".
 import {
   boolean,
+  index,
   doublePrecision,
   integer,
   jsonb,
@@ -93,6 +94,19 @@ export const txs = pgTable("txs", {
   meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** 남용 막기: 비용이 드는 동작의 기록(app/.server/limits.ts). IP는 해시로만 둔다. */
+export const rateEvents = pgTable(
+  "rate_events",
+  {
+    id: serial("id").primaryKey(),
+    kind: text("kind").notNull(), // signup | reset | advance | topup
+    ipHash: text("ip_hash").notNull(),
+    viewerId: text("viewer_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("rate_events_kind_time").on(t.kind, t.createdAt)],
+);
 
 /** 시드가 만든 온체인 주소와 시연용 지갑(비밀키는 암호화) */
 export const registry = pgTable("registry", {
