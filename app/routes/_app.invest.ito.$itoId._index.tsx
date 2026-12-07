@@ -221,7 +221,9 @@ function NoticeActions({ ito }: { ito: ItoNotice }) {
   return (
     <>
       {ito.disabledReason && (
-        <p className="text-center text-[13px] text-muted-foreground">{ito.disabledReason}</p>
+        <p className="rounded-lg bg-surface px-3 py-2 text-center text-[13px] text-muted-foreground">
+          {ito.disabledReason}
+        </p>
       )}
       <CTAButton disabled>{ito.status === "priority" ? "우선 청약하기" : "청약하기"}</CTAButton>
     </>
