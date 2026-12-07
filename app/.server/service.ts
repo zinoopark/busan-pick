@@ -1,7 +1,5 @@
-// 화면이 부르는 서버 기능의 약속. 구현은 둘이다.
-//  - mock: app/.server/mock/service.ts — 화면을 먼저 만들 때 쓰는 가짜(메모리 상태)
-//  - real: app/.server/real/service.ts — DB(Neon) + 솔라나 devnet + 카카오
-// 환경 변수 BUSANPICK_SERVICE=real 이면 real, 아니면 mock.
+// 화면이 부르는 서버 기능의 약속. 구현은 app/.server/real/service.ts(DB Neon + 솔라나 devnet + 카카오) 하나다.
+// SOL 없이 도는 테스트는 이 아래가 아니라 체인·DB 자리(useConnectionsForTests, useDbForTests)에서 바꿔 끼운다.
 import type {
   ActionResult,
   DemoState,
@@ -86,11 +84,6 @@ export interface BusanPickService {
 let instance: Promise<BusanPickService> | null = null;
 
 export function getService(): Promise<BusanPickService> {
-  if (!instance) {
-    instance =
-      process.env.BUSANPICK_SERVICE === "real"
-        ? import("./real/service").then((m) => m.createRealService())
-        : import("./mock/service").then((m) => m.createMockService());
-  }
+  instance ??= import("./real/service").then((m) => m.createRealService());
   return instance;
 }

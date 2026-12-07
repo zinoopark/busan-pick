@@ -1,6 +1,8 @@
 // devnet 통합 스크립트: 시나리오 11단계를 진짜 서비스로 처음부터 끝까지 돌린다(docs/DECISIONS.md "테스트").
 //   pnpm e2e
-// 끝에 PRD 10장의 숫자(토큰 20개, 값 약 13,000, 배당 2,000)를 확인한다.
+// 끝에 PRD 10장의 숫자(토큰 20개, 값 약 13,000, 배당 2,000 — app/.server/real/plan.ts의 EXPECTED)를 확인한다.
+import { JAEMO } from "../app/.server/real/config";
+import { EXPECTED, TOURIST_PRIORITY_QTY } from "../app/.server/real/plan";
 import { createRealService } from "../app/.server/real/service";
 
 const svc = createRealService();
@@ -49,7 +51,7 @@ async function main() {
   check("5 우선 배정 알림", wallet1.notices.some((n) => n.kind === "priority"), wallet1.notices.map((n) => n.title).join(" / "));
 
   // 6. 우선 청약 20개
-  show("6 우선 청약 20개", await svc.subscribe(v.id, "jaemo", 20));
+  show(`6 우선 청약 ${TOURIST_PRIORITY_QTY}개`, await svc.subscribe(v.id, "jaemo", TOURIST_PRIORITY_QTY));
 
   // 7. [다음 단계로] 둘째
   st = await svc.advanceDemo(v.id);
@@ -63,9 +65,9 @@ async function main() {
   st.lastTxs.forEach((t) => links.push(`8 · ${t.label}: ${t.explorerUrl}`));
   const ito3 = await svc.getIto(v.id, "jaemo");
   const mine = ito3!.my.find((m) => m.period === "priority");
-  check("8 배정", mine?.allocated === 20, `배정 ${mine?.allocated}, 환불 ${mine?.refunded}`);
+  check("8 배정", mine?.allocated === EXPECTED.touristAllocated, `배정 ${mine?.allocated}, 환불 ${mine?.refunded}`);
   const m3 = await svc.getMarketItem(v.id, "jaemo");
-  check("8 상장 값", Math.round(m3!.price) === 10_000, `${m3!.price} KRW, 보유 ${m3!.holding}`);
+  check("8 상장 값", Math.round(m3!.price) === JAEMO.price, `${m3!.price} KRW, 보유 ${m3!.holding}`);
 
   // 9. 떠날 때: 씨앗호떡 바스켓 2개 사고, 남은 KRW 일부를 USDC로
   const q = await svc.quote(v.id, "hotteok", "buy", 2);
@@ -81,10 +83,10 @@ async function main() {
   // 11. 내 자산
   const pf = await svc.getPortfolio(v.id);
   const h = pf.holdings.find((x) => x.marketId === "jaemo");
-  check("11 이재모피자 20개", h?.qty === 20, `${h?.qty}개`);
-  check("11 값 약 13,000", !!h && Math.abs(h.price - 13_000) < 100, `${h?.price.toFixed(1)} KRW, 평가 ${Math.round(h?.value ?? 0)}원, 수익률 ${h?.returnPct.toFixed(1)}%`);
+  check(`11 이재모피자 ${EXPECTED.touristAllocated}개`, h?.qty === EXPECTED.touristAllocated, `${h?.qty}개`);
+  check(`11 값 약 ${Math.round(EXPECTED.priceAfterBoost).toLocaleString()}`, !!h && Math.abs(h.price - EXPECTED.priceAfterBoost) < EXPECTED.priceAfterBoost * 0.002, `${h?.price.toFixed(1)} KRW, 평가 ${Math.round(h?.value ?? 0)}원, 수익률 ${h?.returnPct.toFixed(1)}%`);
   const div = pf.dividends[0];
-  check("11 배당 2,000", div?.amount === 2_000, `${div?.label} ${div?.amount}원`);
+  check(`11 배당 ${EXPECTED.touristDividend.toLocaleString()}`, div?.amount === EXPECTED.touristDividend, `${div?.label} ${div?.amount}원`);
   const basket = pf.holdings.find((x) => x.marketId === "hotteok");
   check("11 바스켓", basket?.qty === 2, `${basket?.qty}개 @ ${basket?.price.toFixed(0)}`);
 

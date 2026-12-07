@@ -2,51 +2,69 @@
 //  - 본전돼지국밥(가게 직접), 초량밀면(DB증권 대여): ITO 한 바퀴 → 상장 → 값 만들기
 //  - 해운대31cm해물칼국수: 일반 청약 64%에서 멈춤(청약 버튼은 화면에서 막음)
 //  - 씨앗호떡 바스켓: DB증권이 만든 묶음 상품, 기준가 10,000 풀 → 값 만들기
+// ITO 진행은 app/.server/real/ito.ts, 값 맞추기는 app/.server/real/amm.ts(tradeToReach)를 쓴다.
 import { Keypair, type PublicKey } from "@solana/web3.js";
 
-import { explorerTxUrl, pool, sendIxs } from "../app/.server/real/chain/connection";
+import { tradeToReach } from "../app/.server/real/amm";
+import { explorerTxUrl, sendIxs } from "../app/.server/real/chain/connection";
 import { opsKeypair } from "../app/.server/real/chain/keys";
 import { balances, createMintIxs, ensureAtaIx, mintToIxs } from "../app/.server/real/chain/tokens";
-import { BUNDLE, SHARED_ITO, SHARED_SHOPS, SHARE_DECIMALS } from "../app/.server/real/config";
+import { sendUnits } from "../app/.server/real/chain/units";
+import { BUNDLE, SHARED_ITO, SHARED_SHOPS, SHARE_DECIMALS, type SharedShop } from "../app/.server/real/config";
+import * as ito from "../app/.server/real/ito";
 import * as P from "../app/.server/real/program";
 import { loadRegistry, pk, saveRegistry, walletKeypair, type ChainRegistry } from "../app/.server/real/registry";
 
 const log = (...a: unknown[]) => console.log(...a);
-
-function chunk<T>(xs: T[], n: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
-  return out;
-}
-
-/** 풀 값을 target으로: 공급 토큰 수 x' = sqrt(k / target) 이 되도록 산다 */
-function buyToReach(share: number, krw: number, target: number) {
-  return Math.max(0, Math.round(share - Math.sqrt((share * krw) / target)));
-}
 
 async function ensureDemoKrw(reg: ChainRegistry) {
   const krw = pk(reg.krwMint);
   const owners = reg.wallets.demo.map((w) => pk(w.address));
   const bals = await Promise.all(owners.map((o) => balances(o, [krw]).then((b) => b[0])));
   const short = owners.filter((_, i) => bals[i] < 1_000_000_000n);
-  for (const group of chunk(short, 5)) await sendIxs(group.flatMap((o) => mintToIxs(krw, o, 10_000_000_000n)));
+  await sendUnits(short.map((o) => ({ key: `topup:${o.toBase58()}`, ixs: mintToIxs(krw, o, 10_000_000_000n) })));
   log(`시연용 지갑 KRW: ${short.length}개 채움`);
 }
 
-async function newShareMint(name: string, symbol: string) {
-  const mintKp = Keypair.generate();
-  const { ixs } = await createMintIxs({ name, symbol, decimals: SHARE_DECIMALS, mint: mintKp, handOverTo: P.itoPda(mintKp.publicKey) });
-  log(`  토큰 ${symbol}`, explorerTxUrl(await sendIxs(ixs, [mintKp])));
-  return mintKp.publicKey;
+/** 공고를 열고, 우선 기간은 대상 없이 마감한 뒤 시연용 지갑들이 일반 청약(total을 주면 그만큼, 아니면 남은 물량 모두) */
+async function openAndFill(reg: ChainRegistry, shop: SharedShop, lp: PublicKey, total?: number): Promise<PublicKey> {
+  const mint = Keypair.generate();
+  const open = await ito.openUnit({
+    mint,
+    name: shop.tokenName,
+    symbol: shop.symbol,
+    shop: pk(reg.wallets.shops[shop.key].address),
+    lpProvider: lp,
+    terms: SHARED_ITO,
+  });
+  log(`  토큰 ${shop.symbol}·공고`, explorerTxUrl((await sendUnits([open])).get(open.key)!));
+  const fill = await ito.generalFill(mint.publicKey, reg.wallets.demo.map(walletKeypair), { total });
+  await sendUnits(fill.units, { first: fill.close });
+  return mint.publicKey;
 }
 
-async function subscribeAll(mint: PublicKey, reg: ChainRegistry, total: number, phase: P.PhaseNum) {
-  const demo = reg.wallets.demo.map(walletKeypair);
-  const base = Math.floor(total / demo.length);
-  const plan = demo.map((k, i) => ({ k, qty: i === demo.length - 1 ? total - base * (demo.length - 1) : base }));
-  await pool(chunk(plan, 3), 3, async (group) =>
-    sendIxs(await Promise.all(group.map((g) => P.ixSubscribe(mint, g.k.publicKey, g.qty, phase))), group.map((g) => g.k)),
-  );
+/** 풀 값을 target에 가장 가깝게: trader가 풀과 사고판다(수수료까지 넣은 정확한 식). canMint면 팔 토큰이 모자랄 때 ops가 찍어 준다(바스켓) */
+async function moveTo(reg: ChainRegistry, mint: PublicKey, target: number, trader: Keypair, canMint = false) {
+  const [r] = await P.fetchReserves([mint]);
+  if (!r) throw new Error("풀이 없습니다");
+  const before = r.krw / r.share;
+  const t = tradeToReach(target, r);
+  if (t.qty === 0 || Math.abs(before - target) / target < 0.001) return { before, after: before, qty: 0 as number, side: t.side, sig: null };
+  const krw = pk(reg.krwMint);
+  const ixs = [ensureAtaIx(mint, trader.publicKey), ensureAtaIx(krw, trader.publicKey)];
+  if (t.side === "sell") {
+    const [held] = await balances(trader.publicKey, [mint]);
+    if (held < BigInt(t.qty)) {
+      if (!canMint) throw new Error(`팔 토큰이 모자랍니다(${held} < ${t.qty})`);
+      ixs.push(...mintToIxs(mint, trader.publicKey, BigInt(t.qty) - held));
+    }
+    ixs.push(await P.ixSwap({ shareMint: mint, user: trader.publicKey, krwToShare: false, exactOut: false, amount: t.qty, limit: 0 }));
+  } else {
+    ixs.push(await P.ixSwap({ shareMint: mint, user: trader.publicKey, krwToShare: true, exactOut: true, amount: t.qty, limit: 10_000_000_000 }));
+  }
+  const sig = await sendIxs(ixs, [trader]);
+  const [r2] = await P.fetchReserves([mint]);
+  return { before, after: r2!.krw / r2!.share, qty: t.qty, side: t.side, sig };
 }
 
 async function fullIto(reg: ChainRegistry, key: "bonjeon" | "choryang") {
@@ -54,25 +72,13 @@ async function fullIto(reg: ChainRegistry, key: "bonjeon" | "choryang") {
   log(`■ ${shop.name}`);
   const shopKp = walletKeypair(reg.wallets.shops[key]);
   const lpKp = shop.liquidity === "lending" ? walletKeypair(reg.wallets.dbsec) : shopKp;
-  const mint = await newShareMint(shop.tokenName, shop.symbol);
-  await sendIxs([await P.ixCreateIto({ shareMint: mint, shop: shopKp.publicKey, lpProvider: lpKp.publicKey, ...SHARED_ITO, minRaiseBps: SHARED_ITO.minRaiseBps })]);
-  await sendIxs([await P.ixAdvance(mint)]); // 우선 → 일반 (우선 청약 없음)
-  await subscribeAll(mint, reg, SHARED_ITO.offerQty, P.PHASE.general);
-  await sendIxs([await P.ixAdvance(mint)]); // 일반 → 배정
-  const owners = reg.wallets.demo.map((w) => pk(w.address));
-  await pool(chunk(owners, 3), 3, async (group) =>
-    sendIxs([...group.map((o) => ensureAtaIx(mint, o)), ...(await Promise.all(group.map((o) => P.ixSettle(mint, o, P.PHASE.general))))]),
-  );
-  const krw = pk(reg.krwMint);
-  await sendIxs([ensureAtaIx(mint, lpKp.publicKey), ensureAtaIx(krw, lpKp.publicKey), ensureAtaIx(krw, shopKp.publicKey), await P.ixList(mint, lpKp.publicKey, shopKp.publicKey)]);
-  log("  상장", explorerTxUrl(await sendIxs([await P.ixCreatePool(mint, lpKp.publicKey, SHARED_ITO.liquidityQty, SHARED_ITO.liquidityQty * SHARED_ITO.price)], [lpKp])));
-  const qty = buyToReach(SHARED_ITO.liquidityQty, SHARED_ITO.liquidityQty * SHARED_ITO.price, shop.targetPrice!);
-  const buyer = walletKeypair(reg.wallets.demo[0]);
-  if (qty > 0) {
-    log(`  값 만들기: ${qty}개 매수 → 약 ${shop.targetPrice}`, explorerTxUrl(
-      await sendIxs([ensureAtaIx(mint, buyer.publicKey), await P.ixSwap({ shareMint: mint, user: buyer.publicKey, krwToShare: true, exactOut: true, amount: qty, limit: 100_000_000 })], [buyer]),
-    ));
-  }
+  const mint = await openAndFill(reg, shop, lpKp.publicKey);
+  const round = await ito.settleAll(mint, reg.wallets.demo.map((w) => pk(w.address)));
+  const list = await ito.listUnit(mint, round.ito, { lp: lpKp, shop: shopKp.publicKey, krwMint: pk(reg.krwMint) });
+  const sigs = await sendUnits(round.units, { first: round.close, last: list });
+  log("  배정·상장", explorerTxUrl(sigs.get("list")!));
+  const m = await moveTo(reg, mint, shop.targetPrice!, walletKeypair(reg.wallets.demo[0]));
+  log(`  값 만들기: ${m.qty}개 매수 → ${Math.round(m.after).toLocaleString()}`, m.sig ? explorerTxUrl(m.sig) : "");
   reg.shared[key] = { mint: mint.toBase58(), pool: P.poolPda(mint).toBase58(), ito: P.itoPda(mint).toBase58() };
   await saveRegistry(reg);
 }
@@ -81,10 +87,7 @@ async function kalguksu(reg: ChainRegistry) {
   const shop = SHARED_SHOPS.find((s) => s.key === "kalguksu")!;
   log(`■ ${shop.name}`);
   const shopKp = walletKeypair(reg.wallets.shops.kalguksu);
-  const mint = await newShareMint(shop.tokenName, shop.symbol);
-  await sendIxs([await P.ixCreateIto({ shareMint: mint, shop: shopKp.publicKey, lpProvider: shopKp.publicKey, ...SHARED_ITO, minRaiseBps: SHARED_ITO.minRaiseBps })]);
-  await sendIxs([await P.ixAdvance(mint)]);
-  await subscribeAll(mint, reg, Math.round((SHARED_ITO.offerQty * shop.subscribedPct!) / 100), P.PHASE.general);
+  const mint = await openAndFill(reg, shop, shopKp.publicKey, Math.round((SHARED_ITO.offerQty * shop.subscribedPct!) / 100));
   reg.shared.kalguksu = { mint: mint.toBase58(), ito: P.itoPda(mint).toBase58() };
   await saveRegistry(reg);
   log("  일반 청약", `${shop.subscribedPct}%`);
@@ -100,10 +103,8 @@ async function hotteok(reg: ChainRegistry) {
   const poolShare = 10_000;
   await sendIxs([...mintToIxs(mint, dbsec.publicKey, BigInt(poolShare)), ...mintToIxs(krw, dbsec.publicKey, BigInt(poolShare * BUNDLE.basePrice))]);
   log("  DB증권 풀", explorerTxUrl(await sendIxs([await P.ixCreatePool(mint, dbsec.publicKey, poolShare, poolShare * BUNDLE.basePrice)], [dbsec])));
-  const qty = buyToReach(poolShare, poolShare * BUNDLE.basePrice, BUNDLE.targetPrice);
-  const buyer = walletKeypair(reg.wallets.demo[1]);
-  await sendIxs([ensureAtaIx(mint, buyer.publicKey), await P.ixSwap({ shareMint: mint, user: buyer.publicKey, krwToShare: true, exactOut: true, amount: qty, limit: 100_000_000 })], [buyer]);
-  log(`  값 만들기: ${qty}개 매수 → 약 ${BUNDLE.targetPrice}`);
+  const m = await moveTo(reg, mint, BUNDLE.targetPrice, walletKeypair(reg.wallets.demo[1]));
+  log(`  값 만들기: ${m.qty}개 매수 → ${Math.round(m.after).toLocaleString()}`);
   reg.shared.hotteok = { mint: mint.toBase58(), pool: P.poolPda(mint).toBase58() };
   await saveRegistry(reg);
 }
@@ -113,55 +114,24 @@ async function hotteok(reg: ChainRegistry) {
  * 시연과 테스트에서 사고판 만큼 값이 움직이므로 데모데이 전에 쓴다. 시연용 지갑이 풀과 거래해서 맞춘다.
  */
 export async function resetPrices() {
-  const { amountInForOut, amountOutForIn } = await import("../app/.server/real/onchain");
   const reg = await loadRegistry(true);
   const targets = [
     ...SHARED_SHOPS.filter((s) => s.state === "trading").map((s) => ({ name: s.tokenName, key: s.key as "bonjeon" | "choryang", target: s.targetPrice! })),
     { name: BUNDLE.name, key: "hotteok" as const, target: BUNDLE.targetPrice },
   ];
   const trader = walletKeypair(reg.wallets.demo[0]);
-  const krw = pk(reg.krwMint);
   for (const t of targets) {
     const m = reg.shared[t.key];
     if (!m) continue;
-    const mint = pk(m.mint);
-    const [r] = await P.fetchReserves([mint]);
-    if (!r) continue;
-    const price = r.krw / r.share;
-    const gap = (price - t.target) / t.target;
-    if (Math.abs(gap) < 0.001) {
-      log(`■ ${t.name}: ${Math.round(price).toLocaleString()}원, 그대로`);
+    const r = await moveTo(reg, pk(m.mint), t.target, trader, t.key === "hotteok");
+    if (!r.sig) {
+      log(`■ ${t.name}: ${Math.round(r.before).toLocaleString()}원, 그대로`);
       continue;
     }
-    // 목표 값에 가장 가까워지는 수량을 이분 탐색
-    const after = (q: number) =>
-      gap > 0
-        ? (r.krw - amountOutForIn(q, r.share, r.krw)) / (r.share + q) // 팔아서 내린다
-        : (r.krw + amountInForOut(q, r.krw, r.share)) / (r.share - q); // 사서 올린다
-    let lo = 0;
-    let hi = gap > 0 ? r.share : r.share - 1;
-    while (hi - lo > 1) {
-      const mid = Math.floor((lo + hi) / 2);
-      if (gap > 0 ? after(mid) > t.target : after(mid) < t.target) lo = mid;
-      else hi = mid;
-    }
-    const qty = Math.abs(after(lo) - t.target) <= Math.abs(after(hi) - t.target) ? lo : hi;
-    if (qty === 0) continue;
-    const ixs = [ensureAtaIx(mint, trader.publicKey), ensureAtaIx(krw, trader.publicKey)];
-    if (gap > 0) {
-      // 팔 토큰이 모자라면(바스켓은 ops가 발행 권한을 가짐) 채운다
-      const [held] = await balances(trader.publicKey, [mint]);
-      if (held < BigInt(qty)) {
-        if (t.key !== "hotteok") throw new Error(`${t.name}: 팔 토큰이 모자랍니다(${held} < ${qty})`);
-        ixs.push(...mintToIxs(mint, trader.publicKey, BigInt(qty) - held));
-      }
-      ixs.push(await P.ixSwap({ shareMint: mint, user: trader.publicKey, krwToShare: false, exactOut: false, amount: qty, limit: 0 }));
-    } else {
-      ixs.push(await P.ixSwap({ shareMint: mint, user: trader.publicKey, krwToShare: true, exactOut: true, amount: qty, limit: 10_000_000_000 }));
-    }
-    const sig = await sendIxs(ixs, [trader]);
-    const [r2] = await P.fetchReserves([mint]);
-    log(`■ ${t.name}: ${Math.round(price).toLocaleString()}원 → ${Math.round(r2!.krw / r2!.share).toLocaleString()}원 (목표 ${t.target.toLocaleString()}, ${gap > 0 ? "팖" : "삼"} ${qty}개)`, explorerTxUrl(sig));
+    log(
+      `■ ${t.name}: ${Math.round(r.before).toLocaleString()}원 → ${Math.round(r.after).toLocaleString()}원 (목표 ${t.target.toLocaleString()}, ${r.side === "sell" ? "팖" : "삼"} ${r.qty}개)`,
+      explorerTxUrl(r.sig),
+    );
   }
 }
 

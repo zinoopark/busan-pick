@@ -1,5 +1,5 @@
 // 진짜 구현: Neon(DB) + 솔라나 devnet + 카카오 로컬.
-// 계약(Anchor)이 필요한 ITO·마켓·배당·시연 단계는 ./onchain.ts에 있다.
+// 계약(Anchor)이 필요한 ITO·마켓·내 자산은 ./onchain.ts, [다음 단계로]는 ./demo.ts에 있다.
 import { randomUUID } from "node:crypto";
 import { Keypair } from "@solana/web3.js";
 import { waitUntil } from "@vercel/functions";
@@ -28,7 +28,9 @@ import {
 } from "./config";
 import { getDb, schema } from "./db";
 import { kakaoPlaceUrl, searchBusanEateries } from "./kakao";
+import * as demo from "./demo";
 import * as onchain from "./onchain";
+import { jaemoNotices, NOTICE_TEXT } from "./plan";
 import { loadRegistry, pk, walletKeypair } from "./registry";
 
 const { viewers, sessions, places, likes, txs } = schema;
@@ -411,59 +413,26 @@ export function createRealService(): BusanPickService {
       }
     },
     getPortfolio: (viewerId) => sessionOf(viewerId).then((s) => onchain.getPortfolio(s)),
-    getDemoState: (viewerId) => sessionOf(viewerId).then((s) => onchain.getDemoState(s)),
-    advanceDemo: (viewerId) => sessionOf(viewerId).then((s) => onchain.advanceDemo(s)),
+    getDemoState: (viewerId) => sessionOf(viewerId).then((s) => demo.getDemoState(s)),
+    advanceDemo: (viewerId) => sessionOf(viewerId).then((s) => demo.advanceDemo(s)),
   };
 }
 
-/** 첫 [다음 단계로]를 빠르게: 이재모피자 토큰과 공고를 응답 뒤에 미리 만들어 둔다(app/.server/real/onchain.ts prepareJaemo) */
+/** 첫 [다음 단계로]를 빠르게: 이재모피자 토큰과 공고를 응답 뒤에 미리 만들어 둔다(./demo.ts prepareJaemo) */
 function prepareInBackground(s: SessionRow) {
   if (s.step !== 0 || s.jaemoMint) return;
-  waitUntil(onchain.prepareJaemo(s).catch((e) => console.error("[prepare]", e instanceof Error ? e.message : e)));
+  waitUntil(demo.prepareJaemo(s).catch((e) => console.error("[prepare]", e instanceof Error ? e.message : e)));
 }
 
 // ─── 알림 띠 ──────────────────────────────────────────────────
 
 async function notices(s: SessionRow): Promise<Notice[]> {
-  const out: Notice[] = [];
-  if (s.step === 1 || s.step === 2) {
-    const eligible = await onchain.isEligible(s);
-    out.push(
-      eligible && s.step === 1
-        ? {
-            id: "priority",
-            kind: "priority",
-            title: "이재모피자 우선 청약 대상이에요",
-            body: "좋아요를 먼저 누른 분께 청약 물량의 20%를 먼저 배정해요.",
-            href: "/invest/ito/jaemo",
-          }
-        : {
-            id: "ito",
-            kind: "ito",
-            title: s.step === 1 ? "이재모피자 ITO가 열렸어요" : "이재모피자 일반 청약 중이에요",
-            body: "누구나 청약할 수 있어요.",
-            href: "/invest/ito/jaemo",
-          },
-    );
-  }
-  if (s.step === 3) {
-    out.push({
-      id: "listed",
-      kind: "listed",
-      title: "이재모피자가 마켓에 상장됐어요",
-      body: "공모가 10,000원에서 거래를 시작해요.",
-      href: "/invest/market/jaemo",
-    });
-  }
-  if (s.step >= 4) {
-    out.push({
-      id: "dividend",
-      kind: "dividend",
-      title: "이재모피자 첫 달 배당이 들어왔어요",
-      body: "토큰 1개에 100원씩 받았어요.",
-      href: "/me",
-    });
-  }
-  return out;
+  const eligible = s.step === 1 ? await onchain.isEligible(s) : false;
+  return jaemoNotices(s.step, eligible).map((kind) => ({
+    id: kind === "general" ? "ito" : kind,
+    kind: kind === "general" ? "ito" : kind,
+    ...NOTICE_TEXT[kind],
+    href: kind === "listed" ? "/invest/market/jaemo" : kind === "dividend" ? "/me" : "/invest/ito/jaemo",
+  }));
 }
 

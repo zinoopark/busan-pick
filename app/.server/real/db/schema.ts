@@ -1,5 +1,6 @@
 // Neon Postgres 스키마 (Drizzle). docs/DECISIONS.md "데이터".
 import {
+  bigint,
   boolean,
   index,
   doublePrecision,
@@ -49,9 +50,10 @@ export const stepJobs = pgTable(
     id: serial("id").primaryKey(),
     sessionId: text("session_id").notNull(),
     step: integer("step").notNull(),
-    key: text("key").notNull(), // 예: "subscribe:priority:demo3"
-    status: text("status").notNull().default("pending"), // pending | confirmed | failed
+    key: text("key").notNull(), // 명령 단위 이름. 예: "sub:priority:<지갑>", "settle:general:<지갑>", "boost:3"
+    status: text("status").notNull().default("pending"), // sent(보내기 전에 적음) | confirmed | failed | expired
     signature: text("signature"),
+    lastValidBlockHeight: bigint("last_valid_block_height", { mode: "number" }), // sent의 만료 높이(다시 돌 때 결과를 가리려고)
     error: text("error"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

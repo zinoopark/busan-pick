@@ -2,6 +2,9 @@
 // 단계마다 화면 글과 체인(devnet) 잔액을 같이 확인하고, 끝에 모든 "검증 기록 보기" 거래가 확정됐는지 본다(PRD 5.7).
 import { expect, test } from "@playwright/test";
 
+import { JAEMO } from "../../app/.server/real/config";
+import { EXPECTED, TOURIST_PRIORITY_QTY as Q } from "../../app/.server/real/plan";
+
 import {
   advance,
   chainBalances,
@@ -21,6 +24,8 @@ import {
   signup,
 } from "./helpers";
 
+
+const n = (x: number) => x.toLocaleString("ko-KR");
 test("PRD 11장: 시연 시나리오 1~11단계", { tag: "@sol" }, async ({ page }, info) => {
   const sigs: string[] = [];
   let addr = "";
@@ -71,12 +76,12 @@ test("PRD 11장: 시연 시나리오 1~11단계", { tag: "@sol" }, async ({ page
     await expect(page.getByText("이재모피자 우선 청약 대상이에요")).toBeVisible();
     await page.goto("/invest/ito/jaemo");
     await expect(page.getByText("나는 우선 청약 대상이에요")).toBeVisible();
-    await expect(page.getByText(/우선 청약 17,980 \/ 18,000/)).toBeVisible(); // 시연용 지갑이 먼저 우선 청약
+    await expect(page.getByText(new RegExp(`우선 청약 ${n(EXPECTED.demoPriorityQty)} / ${n(JAEMO.priorityQty)}`))).toBeVisible(); // 시연용 지갑이 먼저 우선 청약
   });
 
-  await test.step("6. 우선 청약 20개 = 200,000원을 계약에 맡김 (S14·S15)", async () => {
-    await subscribe(page, "jaemo", 20);
-    await expect(page.getByText(/우선 청약 20개 · 200,000원을 맡겼어요/)).toBeVisible();
+  await test.step(`6. 우선 청약 ${Q}개 = ${n(Q * JAEMO.price)}원을 계약에 맡김 (S14·S15)`, async () => {
+    await subscribe(page, "jaemo", Q);
+    await expect(page.getByText(new RegExp(`우선 청약 ${Q}개 · ${n(Q * JAEMO.price)}원을 맡겼어요`))).toBeVisible();
     sigs.push(...(await txSignatures(page)));
     expect((await chainBalances(addr)).krw).toBe(169_000);
   });
@@ -87,23 +92,23 @@ test("PRD 11장: 시연 시나리오 1~11단계", { tag: "@sol" }, async ({ page
     await expect(page.getByText(/청약 90,000 \/ 90,000/)).toBeVisible();
   });
 
-  await test.step("8. [다음 단계로] 셋째: 배정, STO, 상장 10,000원 (S15·S12·S16)", async () => {
+  await test.step(`8. [다음 단계로] 셋째: 배정, STO, 상장 ${n(JAEMO.price)}원 (S15·S12·S16)`, async () => {
     await advance(page, 3);
     expect((await demoState(page)).step).toBe(3);
     await page.goto("/invest/ito/jaemo/done");
-    await expect(page.getByText("20개를 배정받았어요")).toBeVisible();
+    await expect(page.getByText(`${EXPECTED.touristAllocated}개를 배정받았어요`)).toBeVisible();
     const allocationSigs = await txSignatures(page);
     sigs.push(...allocationSigs);
     // 체인: 배정 거래 뒤 관광객 지갑에 이재모피자 토큰 20개(STO로 계약이 발행)
-    const held = (await Promise.all(allocationSigs.map((sig) => ownerTokensAfterTx(sig, addr)))).flat().find((t) => t.amount === 20);
-    expect(held, "배정 거래에서 관광객 토큰 20개").toBeTruthy();
+    const held = (await Promise.all(allocationSigs.map((sig) => ownerTokensAfterTx(sig, addr)))).flat().find((t) => t.amount === EXPECTED.touristAllocated);
+    expect(held, `배정 거래에서 관광객 토큰 ${EXPECTED.touristAllocated}개`).toBeTruthy();
     jaemoMint = held!.mint;
-    expect(await chainTokenBalance(addr, jaemoMint)).toBe(20);
+    expect(await chainTokenBalance(addr, jaemoMint)).toBe(EXPECTED.touristAllocated);
     await page.goto("/invest/market/jaemo");
     await expect(page.getByText("DB증권(가게가 물량 대여)")).toBeVisible();
     const text = (await page.locator("main").innerText()).replace(/\s+/g, " ");
-    expect(text).toMatch(/지금 값 10,000원/);
-    expect(text).toMatch(/내 보유 20개/);
+    expect(text).toMatch(new RegExp(`지금 값 ${n(JAEMO.price)}원`));
+    expect(text).toMatch(new RegExp(`내 보유 ${EXPECTED.touristAllocated}개`));
   });
 
   await test.step("9. 떠날 때: 씨앗호떡 바스켓 2개 사고, 남은 KRW 일부를 USDC로 (S18·S17·S19·S05)", async () => {
@@ -118,10 +123,10 @@ test("PRD 11장: 시연 시나리오 1~11단계", { tag: "@sol" }, async ({ page
     sigs.push(...(await txSignatures(page)));
   });
 
-  await test.step("10. [다음 단계로] 넷째: 한 달 뒤, 값 약 13,000원, 배당 2,000원", async () => {
+  await test.step(`10. [다음 단계로] 넷째: 한 달 뒤, 값 약 ${n(Math.round(EXPECTED.priceAfterBoost / 100) * 100)}원, 배당 ${n(EXPECTED.touristDividend)}원`, async () => {
     const before = (await chainBalances(addr)).krw;
     await advance(page, 4);
-    expect((await chainBalances(addr)).krw - before).toBe(2_000); // 20개 × 100원
+    expect((await chainBalances(addr)).krw - before).toBe(EXPECTED.touristDividend); // 배정 수량 × 1개당 배당
     const s = await demoState(page);
     expect(s.finished).toBe(true);
     // 넷째 뒤에는 [다음 단계로]가 없다(PRD 5.8)
@@ -132,15 +137,23 @@ test("PRD 11장: 시연 시나리오 1~11단계", { tag: "@sol" }, async ({ page
     await page.keyboard.press("Escape");
   });
 
-  await test.step("11. 내 자산: 이재모피자 20개, 지금 값, 바스켓, 받은 배당 (S20)", async () => {
+  await test.step(`11. 내 자산: 이재모피자 ${EXPECTED.touristAllocated}개, 지금 값, 바스켓, 받은 배당 (S20)`, async () => {
     await page.goto("/me");
     const main = page.locator("main");
     // 숫자가 굴러가는 효과가 끝날 때까지 기다리며 확인한다
-    for (const re of [/20개/, /지금 값\s*13,0\d\d원/, /\+30\.0%/, /씨앗호떡 바스켓/, /첫 달 배당/, /\+2,000원/]) {
+    const won = (x: number) => `${n(x)}원`.replace(/[+.]/g, "\\$&");
+    for (const re of [new RegExp(`${EXPECTED.touristAllocated}개`), /씨앗호떡 바스켓/, /첫 달 배당/, new RegExp(`\\+${won(EXPECTED.touristDividend)}`)]) {
       await expect(main).toContainText(re);
     }
+    // 값과 수익률: 매수가 여러 거래로 나뉘어 순서가 바뀌면 끝자리가 조금 다를 수 있어 숫자로 본다
+    await expect(main).toContainText(/지금 값\s*[\d,]+원/);
+    const text = (await main.textContent()) ?? "";
+    const price = Number(/지금 값\s*([\d,]+)원/.exec(text)![1].replaceAll(",", ""));
+    expect(Math.abs(price - EXPECTED.priceAfterBoost)).toBeLessThan(EXPECTED.priceAfterBoost * 0.002);
+    const ret = Number(/\+(\d+\.\d)%/.exec(text)![1]);
+    expect(Math.abs(ret - EXPECTED.returnPct)).toBeLessThan(0.3);
     sigs.push(...(await txSignatures(page)));
-    expect(await chainTokenBalance(addr, jaemoMint)).toBe(20);
+    expect(await chainTokenBalance(addr, jaemoMint)).toBe(EXPECTED.touristAllocated);
   });
 
   await test.step("PRD 5.7: 화면에 나온 모든 검증 기록이 devnet에서 확정", async () => {

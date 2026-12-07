@@ -1,6 +1,9 @@
 // PRD 5.4·7.2: 우선 청약 대상, 기간마다 한 번, 일반 청약의 비례 배정, 막아 둔 공고.
 import { expect, test } from "@playwright/test";
 
+import { JAEMO } from "../../app/.server/real/config";
+import { EXPECTED } from "../../app/.server/real/plan";
+
 import {
   advance,
   chainBalances,
@@ -15,6 +18,8 @@ import {
   walletAddress,
 } from "./helpers";
 
+
+const n = (x: number) => x.toLocaleString("ko-KR");
 test("7.2 ITO 제안 전에 좋아요를 누르지 않았으면 우선 청약은 못 하고 일반 청약만 한다 → 넘친 만큼 비례 배정", { tag: "@sol" }, async ({ page }) => {
   await signup(page);
   const addr = await walletAddress(page);
@@ -35,22 +40,27 @@ test("7.2 ITO 제안 전에 좋아요를 누르지 않았으면 우선 청약은
   await page.goto("/invest/ito/jaemo");
   await expect(page.getByText(/우선 청약은 ITO 제안 전에 좋아요를 누른 분만/)).toBeVisible();
 
-  // 일반 청약 기간: 시연용 지갑이 남은 물량을 딱 채운 뒤 관광객이 10개 더 → 넘침
+  // 일반 청약 기간: 시연용 지갑이 남은 물량을 딱 채운 뒤 관광객이 extra개 더 → 넘침
+  const extra = 10;
+  const krw0 = (await chainBalances(addr)).krw;
   await advance(page, 2);
-  await subscribe(page, "jaemo", 10);
-  await expect(page.getByText(/일반 청약 10개 · 100,000원을 맡겼어요/)).toBeVisible();
-  expect((await chainBalances(addr)).krw).toBe(299_000);
+  await subscribe(page, "jaemo", extra);
+  await expect(page.getByText(new RegExp(`일반 청약 ${extra}개 · ${n(extra * JAEMO.price)}원을 맡겼어요`))).toBeVisible();
+  expect((await chainBalances(addr)).krw).toBe(krw0 - extra * JAEMO.price);
 
   // 기간마다 한 번
   await page.goto("/invest/ito/jaemo");
   await expect(page.getByText(/이 기간에는 이미 청약했어요/)).toBeVisible();
 
-  // 배정: 청약 72,030개에 남은 물량 72,020개 → floor(10 × 72,020 / 72,030) = 9개, 1개분 10,000원 환불
+  // 배정: 우선 몫이 시연용 지갑 몫만큼만 차서 일반 물량 = 청약 물량 - 시연용 지갑 우선 청약(72,020).
+  // 시연용 지갑이 그만큼 채운 뒤 관광객이 extra개 더 → floor(extra × 물량 / (물량 + extra))개(9개), 깎인 만큼 환불
+  const cap = JAEMO.offerQty - EXPECTED.demoPriorityQty;
+  const allocated = Math.floor((extra * cap) / (cap + extra));
   await advance(page, 3);
   await page.goto("/invest/ito/jaemo/done");
-  await expect(page.getByText("9개를 배정받았어요")).toBeVisible();
-  await expect(page.getByText(/10,000원/).first()).toBeVisible();
-  expect((await chainBalances(addr)).krw).toBe(309_000);
+  await expect(page.getByText(`${allocated}개를 배정받았어요`)).toBeVisible();
+  await expect(page.getByText(new RegExp(`${n((extra - allocated) * JAEMO.price)}원`)).first()).toBeVisible();
+  expect((await chainBalances(addr)).krw).toBe(krw0 - allocated * JAEMO.price);
   await expectConfirmedOnChain(await txSignatures(page));
 });
 

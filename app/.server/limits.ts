@@ -60,7 +60,7 @@ export function limitBypassToken(): string {
 export type LimitResult = { ok: true } | { ok: false; error: string; reason: "ip" | "viewer" | "global" | "sol" };
 
 /**
- * 한도를 보고, 넘지 않았으면 이번 동작을 기록한다. 가짜 서비스(DB 없음)에서는 언제나 통과.
+ * 한도를 보고, 넘지 않았으면 이번 동작을 기록한다. BUSANPICK_LIMITS=off면 언제나 통과.
  * rule을 주면 그 규칙으로 센다(테스트용).
  */
 export async function checkLimit(
@@ -69,7 +69,7 @@ export async function checkLimit(
   viewerId?: string,
   rule: LimitRule = RULES[kind],
 ): Promise<LimitResult> {
-  if (process.env.BUSANPICK_SERVICE !== "real" || process.env.BUSANPICK_LIMITS === "off") return { ok: true };
+  if (process.env.BUSANPICK_LIMITS === "off") return { ok: true };
   const { getDb, schema } = await import("./real/db");
   const db = getDb();
   const t = schema.rateEvents;
