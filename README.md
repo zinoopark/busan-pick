@@ -117,7 +117,7 @@ app/                 웹앱 (화면 S01~S21, 서버 코드는 app/.server/)
     plan.ts          시연 계획(숫자에서 나오는 기대값·문구) · config.ts 시연 숫자
 anchor/              계약 busan_pick (Rust) 과 단위 테스트, IDL(anchor/idl/)
 scripts/             시드(미리 놓아 둘 것), 통합 실행, 배포
-tests/               시나리오별 테스트 (e2e: 화면, chain: devnet)
+tests/               시나리오별 테스트 (e2e: 화면, chain: devnet 읽기, unit: LiteSVM·PGlite로 SOL 없이)
 docs/                결정 기록, 테스트 문서, devnet 거래 기록
 ```
 
@@ -146,8 +146,9 @@ PRD 항목마다 테스트가 있습니다. 표는 [`docs/TESTING.md`](docs/TEST
 
 | 명령 | 시험용 SOL | 내용 |
 |---|---|---|
-| `pnpm test` | 안 씀 | 계약 단위 테스트(LiteSVM) + 읽기만 하는 화면·체인 테스트 |
-| `pnpm test:sol` | 씀(한 번에 약 0.3 SOL) | 시나리오 11단계 전체, 청약 규칙, 마켓 거래, [처음으로], PRD 1.4의 시나리오 밖 기능 |
+| `pnpm test` | 안 씀 | 계약 단위 테스트(LiteSVM) + 읽기만 하는 화면·체인 테스트 + 서버 단위 테스트(LiteSVM·PGlite: [다음 단계로] 시나리오, 다시 돌기, 같은 거래 두 번 막기, PRD 1.4의 시나리오 밖 기능) |
+| `pnpm test:unit` | 안 씀 | 서버 단위 테스트만(네트워크·비밀값 없이, 약 20초) |
+| `pnpm test:sol` | 씀(한 번에 약 0.3 SOL) | 화면으로 시나리오 11단계 전체, 청약 규칙, 마켓 거래, [처음으로], 참여자별 회차 |
 | `pnpm test:all` | 씀 | 위 둘 모두 |
 
 - 시나리오 밖 기능(외부 지갑 입금, 80% 미달 취소와 전액 반환, 초과 청약 비례 배정)을 devnet에서 돌린 기록: [`docs/DEVNET_PRD_1_4.md`](docs/DEVNET_PRD_1_4.md)

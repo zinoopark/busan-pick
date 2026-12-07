@@ -28,7 +28,9 @@
 - `pnpm seed <base|places|shared>` — devnet과 DB에 미리 놓아 둘 것(다시 돌려도 있는 것은 건너뜀)
 - `pnpm seed reset-prices` — 공유 가게·바스켓 값을 처음 값으로(데모데이 전)
 - `pnpm health` — 상태 점검: SOL·RPC·DB·멈춘 단계·카카오·프로덕션·공유 가게 값·Vercel 오류(최근 1시간)
-- `pnpm test`(SOL 안 씀) / `pnpm test:sol`(SOL 씀, 약 0.3) / `pnpm test:all` — docs/TESTING.md
+- `pnpm test`(SOL 안 씀) / `pnpm test:unit`(서버 단위 테스트만: LiteSVM·PGlite, 네트워크·.env.local 없이 약 20초) / `pnpm test:sol`(SOL 씀, 약 0.3) / `pnpm test:all` — docs/TESTING.md
+- `pnpm fixtures` — 단위 테스트가 쓰는 계약 바이너리(busan_pick, Metaplex)를 devnet에서 다시 받는다(계약을 다시 배포한 뒤)
+- `node --env-file=.env.local --import tsx scripts/bench-demo.ts [횟수]` — 프로덕션에서 [다음 단계로] 네 번의 시간을 잰다(SOL 씀)
 - `pnpm e2e` — 시나리오 11단계를 진짜 서비스로 끝까지(20개, 약 13,000 KRW, 배당 2,000 확인)
 - `pnpm prd-cases` — PRD 1.4의 시나리오 밖 세 경우를 devnet에서 → `docs/DEVNET_PRD_1_4.md`
 - `bash scripts/deploy.sh` — Vercel 프로덕션 배포(busanpick.vercel.app). 깃 메타데이터 없이 올린다: 커밋 작성자 이메일을 Vercel이 팀원으로 못 알아보면 빌드가 거절되기 때문.
