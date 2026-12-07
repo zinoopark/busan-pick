@@ -17,4 +17,11 @@ export function getDb() {
   return db;
 }
 
+export type Db = ReturnType<typeof createDb>;
+
+/** 테스트가 Neon 대신 다른 DB(PGlite 등)를 끼운다. null이면 DATABASE_URL로 돌아간다. */
+export function useDbForTests(next: Db | null) {
+  db = next;
+}
+
 export { schema };

@@ -30,6 +30,11 @@ export function connection(): Connection {
   return connections()[0];
 }
 
+/** 테스트가 devnet 대신 다른 연결(LiteSVM 어댑터 등)을 끼운다. null이면 환경 변수의 RPC로 돌아간다. */
+export function useConnectionsForTests(next: Connection[] | null) {
+  conns = next;
+}
+
 /** 주 RPC가 실패하면 다음 RPC로 같은 요청을 다시 한다. */
 export async function withRpc<T>(fn: (c: Connection) => Promise<T>): Promise<T> {
   let lastErr: unknown;
