@@ -1,8 +1,10 @@
 // 가입 뒤 화면들의 틀: 시연 띠, 시연 조작(S21), 아래 탭. 로그인과 본인확인을 마친 사람만.
-import { Outlet, useNavigation } from "react-router";
+import { CircleAlert } from "lucide-react";
+import { isRouteErrorResponse, Link, Outlet, useNavigation } from "react-router";
 
 import { requireViewer } from "~/.server/viewer";
 import { BottomTabs } from "~/components/bottom-tabs";
+import { CTAButton } from "~/components/buttons";
 import { DemoProvider } from "~/components/demo";
 import { DemoBanner } from "~/components/demo-banner";
 import { PhoneFrame } from "~/components/phone-frame";
@@ -27,6 +29,36 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         </main>
         <BottomTabs />
       </DemoProvider>
+    </PhoneFrame>
+  );
+}
+
+/** 화면이 실패해도 띠와 아래 탭은 남기고, 다시 시도와 지갑으로 가는 길을 둔다 */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const notFound = isRouteErrorResponse(error) && error.status === 404;
+  const detail =
+    import.meta.env.DEV && error instanceof Error
+      ? error.message
+      : "잠시 뒤 다시 시도해 주세요. 시연 단계는 그대로예요.";
+  return (
+    <PhoneFrame>
+      <DemoBanner />
+      <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+        <span className="flex size-14 items-center justify-center rounded-full bg-surface text-muted-foreground">
+          <CircleAlert aria-hidden className="size-6" />
+        </span>
+        <h1 className="text-[20px] font-bold">{notFound ? "찾는 화면이 없어요" : "화면을 불러오지 못했어요"}</h1>
+        <p className="text-[14px] text-muted-foreground">{detail}</p>
+        <div className="mt-3 grid w-full grid-cols-2 gap-2">
+          <CTAButton size="md" tone="neutral" onClick={() => window.location.reload()}>
+            다시 시도
+          </CTAButton>
+          <CTAButton asChild size="md">
+            <Link to="/wallet">지갑으로</Link>
+          </CTAButton>
+        </div>
+      </main>
+      <BottomTabs />
     </PhoneFrame>
   );
 }

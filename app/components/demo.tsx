@@ -3,7 +3,7 @@
 // [다음 단계로]는 /api/demo에 POST하고, 도는 동안 /api/demo를 읽어 진행 상황을 보인다.
 import { ChevronRight, FlaskConical, LoaderCircle, PartyPopper, RotateCcw } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Link, useFetcher, useLocation } from "react-router";
+import { Link, useLocation, useNavigate, useRevalidator } from "react-router";
 import { toast } from "sonner";
 
 import type { DemoProgress, DemoState } from "~/lib/types";
@@ -83,85 +83,108 @@ const STEP_LINKS: Record<number, { to: string; label: string }> = {
   4: { to: "/me", label: "내 자산 보러 가기" },
 };
 
-type AdvanceResult = DemoState | { error: string };
+type ApiResult = DemoState | { error: string };
+
+/** /api/demo 호출. 실패해도 던지지 않고 { error }를 돌려준다(긴 devnet 거래, 시간 초과에 대비). */
+async function callDemoApi(init?: RequestInit): Promise<ApiResult> {
+  try {
+    const res = await fetch(DEMO_API, { ...init, headers: { Accept: "application/json", ...init?.headers } });
+    const data = (await res.json().catch(() => null)) as ApiResult | null;
+    if (data && ("step" in data || "error" in data)) return data;
+    return { error: `서버가 응답하지 않았어요(${res.status}).` };
+  } catch {
+    return { error: "서버에 닿지 못했어요. 연결을 확인해 주세요." };
+  }
+}
 
 export function DemoProvider({ state, children }: { state: DemoState; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<Busy>(null);
   const [progress, setProgress] = useState<DemoProgress | null>(null);
-  const advance = useFetcher<AdvanceResult>({ key: "demo-advance" });
-  const reset = useFetcher({ key: "demo-reset" });
-  const poll = useFetcher<DemoState>({ key: "demo-poll" });
+  const [error, setError] = useState<string | null>(null);
   const location = useLocation();
-
-  const busy: Busy = advance.state !== "idle" ? "advance" : reset.state !== "idle" ? "reset" : null;
+  const navigate = useNavigate();
+  const revalidator = useRevalidator();
+  const openRef = useRef(open);
+  openRef.current = open;
 
   // 화면을 옮기면 시트를 닫는다
   useEffect(() => {
     setOpen(false);
   }, [location.pathname, location.search]);
 
-  // [다음 단계로]가 도는 동안 진행 상황을 읽는다
-  const pollRef = useRef(poll);
-  pollRef.current = poll;
+  // 단계가 도는 동안(내 요청이든, 서버가 아직 돌고 있다고 알려 주든) 진행 상황을 읽는다.
+  // 서버가 끝났다고 알려 주면 모든 화면 데이터를 새로 읽는다.
+  const serverRunning = state.running !== null;
   useEffect(() => {
-    if (advance.state !== "submitting") return;
-    const id = window.setInterval(() => {
-      if (pollRef.current.state === "idle") pollRef.current.load(DEMO_API);
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [advance.state]);
-  useEffect(() => {
-    if (advance.state === "submitting" && poll.data && "step" in poll.data) {
-      setProgress(poll.data.running);
-    }
-  }, [poll.data, advance.state]);
+    if (busy !== "advance" && !serverRunning) return;
+    let stopped = false;
+    const id = window.setInterval(async () => {
+      const data = await callDemoApi({ cache: "no-store" });
+      if (stopped || "error" in data) return;
+      setProgress(data.running);
+      if (!data.running && busy !== "advance") revalidator.revalidate();
+    }, 600);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy, serverRunning]);
 
-  // 끝났을 때 알림(시트가 닫혀 있으면)
-  const prevAdvance = useRef(advance.state);
-  const openRef = useRef(open);
-  openRef.current = open;
-  useEffect(() => {
-    const was = prevAdvance.current;
-    prevAdvance.current = advance.state;
-    if (was === "idle" || advance.state !== "idle" || !advance.data) return;
-    if ("error" in advance.data) {
-      toast.error(advance.data.error);
-    } else if (!openRef.current) {
-      toast.success(`시연 단계: ${advance.data.title}`);
-    }
-  }, [advance.state, advance.data]);
-
-  const prevReset = useRef(reset.state);
-  useEffect(() => {
-    const was = prevReset.current;
-    prevReset.current = reset.state;
-    if (was !== "idle" && reset.state === "idle") {
-      toast.success("처음으로 돌아왔어요. 새 지갑으로 시작해요.");
-    }
-  }, [reset.state]);
-
-  const shown: DemoState =
-    busy === "advance"
-      ? { ...state, running: progress ?? { label: "다음 단계를 준비하는 중", done: 0, total: 1 } }
-      : state;
-  const error =
-    advance.state === "idle" && advance.data && "error" in advance.data ? advance.data.error : null;
-
-  const onAdvance = () => {
+  const onAdvance = async () => {
+    setBusy("advance");
+    setError(null);
     setProgress(null);
-    advance.submit({ intent: "advance" }, { method: "post", action: DEMO_API });
+    const result = await callDemoApi({
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ intent: "advance" }),
+    });
+    if ("error" in result) {
+      setError(result.error);
+      toast.error(result.error);
+    } else if (!openRef.current) {
+      toast.success(`시연 단계: ${result.title}`);
+    }
+    revalidator.revalidate();
+    setBusy(null);
   };
-  const onReset = () => {
-    reset.submit({ intent: "reset" }, { method: "post", action: DEMO_API });
+
+  const onReset = async () => {
+    setBusy("reset");
+    setError(null);
+    const result = await callDemoApi({
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ intent: "reset" }),
+    });
+    setBusy(null);
+    if ("error" in result) {
+      setError(result.error);
+      toast.error(result.error);
+      return;
+    }
+    setOpen(false);
+    navigate("/wallet");
+    revalidator.revalidate();
+    toast.success("처음으로 돌아왔어요. 새 지갑으로 시작해요.");
   };
+
+  // 내 요청이 없어도 서버가 돌고 있으면 버튼을 막는다
+  const effectiveBusy: Busy = busy ?? (serverRunning ? "advance" : null);
+  const shown: DemoState =
+    effectiveBusy === "advance"
+      ? { ...state, running: progress ?? state.running ?? { label: "다음 단계를 준비하는 중", done: 0, total: 1 } }
+      : state;
 
   return (
-    <DemoContext.Provider value={{ state: shown, busy, open: () => setOpen(true) }}>
+    <DemoContext.Provider value={{ state: shown, busy: effectiveBusy, open: () => setOpen(true) }}>
       {children}
       <BottomSheet open={open} onOpenChange={setOpen} title="시연 조작" titleAside={<DemoTag />}>
         <DemoSheetContent
           state={shown}
-          busy={busy}
+          busy={effectiveBusy}
           error={error}
           onAdvance={onAdvance}
           onReset={onReset}
@@ -305,7 +328,8 @@ export function DemoSheetContent({
         </p>
       )}
 
-      <div className="flex flex-col gap-2 pt-1">
+      {/* 내용이 길어도 버튼은 늘 보이게 시트 아래에 붙인다 */}
+      <div className="sticky bottom-0 -mx-5 -mb-1 flex flex-col gap-2 bg-gradient-to-t from-background from-85% to-background/0 px-5 pt-4 pb-1">
         {!state.finished && (
           <CTAButton
             onClick={onAdvance}
