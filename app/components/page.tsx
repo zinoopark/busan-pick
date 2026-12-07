@@ -82,7 +82,7 @@ export type KeyValue = {
 /** 항목과 값 표(공모 조건, 보유 내역 등) */
 export function KeyValueList({ items, className }: { items: KeyValue[]; className?: string }) {
   return (
-    <dl className={cn("flex flex-col", className)}>
+    <dl className={cn("stagger flex flex-col", className)}>
       {items.map((it, i) => (
         <div
           key={i}
@@ -115,7 +115,7 @@ export function ResultHero({
 }) {
   return (
     <div className={cn("flex flex-col items-center px-2 pt-8 pb-4 text-center", className)}>
-      <span className="flex size-16 items-center justify-center rounded-full bg-brand text-brand-foreground animate-in duration-300 zoom-in-50 fade-in-0">
+      <span className="flex size-16 items-center justify-center rounded-full bg-brand text-brand-foreground animate-pop">
         <Icon aria-hidden className="size-8" strokeWidth={3} />
       </span>
       <h2 className="mt-5 text-[22px] leading-snug font-bold tracking-tight">{title}</h2>

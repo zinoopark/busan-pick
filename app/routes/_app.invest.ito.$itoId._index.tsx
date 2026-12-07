@@ -166,7 +166,7 @@ function MySubscriptions({ ito }: { ito: ItoNotice }) {
       {ito.my.length === 0 ? (
         <p className="text-[14px] text-muted-foreground">아직 청약하지 않았어요.</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="stagger flex flex-col gap-3">
           {ito.my.map((sub, i) => (
             <li key={i} className="flex flex-col gap-1 rounded-xl bg-surface p-4">
               <div className="flex items-center justify-between">

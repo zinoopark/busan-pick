@@ -129,3 +129,125 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
+
+/*
+ * 움직임 — 결정: docs/DECISIONS.md "디자인 시스템". 확인은 /design의 "움직임".
+ *  - 곡선은 둘: 부드럽게 멈추는 --ease-soft(화면·목록·막대), 살짝 튕기는 --ease-pop(체크 표시·탭 아이콘).
+ *  - 화면이 바뀌면 새 화면이 6px 떠오르며 나타난다(260ms). 목록은 위에서부터 35ms씩 차례로(9번째부터는 같이).
+ *  - 진행 막대는 0에서 차오르고 값이 바뀌면 따라간다. 세그먼트는 고른 칸이 미끄러진다.
+ *  - 줄인 움직임(prefers-reduced-motion)을 켠 기기에서는 이 움직임을 모두 끈다.
+ */
+:root {
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes bp-screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes bp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes bp-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@keyframes bp-tab-pop {
+  from {
+    transform: scale(0.8);
+  }
+}
+@keyframes bp-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bp-fill {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@layer utilities {
+  /* 화면 전환: _app.tsx가 화면마다 붙인다 */
+  .animate-screen-in {
+    animation: bp-screen-in 260ms var(--ease-soft) both;
+  }
+  /* 하나씩 떠오르기(알림 띠, 시연 시트의 상태 상자) */
+  .animate-rise {
+    animation: bp-rise 320ms var(--ease-soft) both;
+  }
+  /* 튕기며 나타나기(결과 체크 표시) */
+  .animate-pop {
+    animation: bp-pop 420ms var(--ease-pop) both;
+  }
+  /* 아래 탭 아이콘이 골라질 때 */
+  .animate-tab-pop {
+    animation: bp-tab-pop 360ms var(--ease-pop) both;
+  }
+  /* 글만 바뀔 때(진행 문구) */
+  .animate-fade {
+    animation: bp-fade 220ms ease-out both;
+  }
+  .ease-soft {
+    transition-timing-function: var(--ease-soft);
+  }
+
+  /* 목록이 위에서부터 차례로 떠오른다(목록을 감싼 요소에 붙인다) */
+  .stagger > * {
+    animation: bp-rise 320ms var(--ease-soft) both;
+  }
+  .stagger > :nth-child(2) {
+    animation-delay: 35ms;
+  }
+  .stagger > :nth-child(3) {
+    animation-delay: 70ms;
+  }
+  .stagger > :nth-child(4) {
+    animation-delay: 105ms;
+  }
+  .stagger > :nth-child(5) {
+    animation-delay: 140ms;
+  }
+  .stagger > :nth-child(6) {
+    animation-delay: 175ms;
+  }
+  .stagger > :nth-child(7) {
+    animation-delay: 210ms;
+  }
+  .stagger > :nth-child(8) {
+    animation-delay: 245ms;
+  }
+  .stagger > :nth-child(n + 9) {
+    animation-delay: 280ms;
+  }
+
+  /* 진행 막대(components/status.tsx ProgressBar): 0에서 차오르고, 값이 바뀌면 따라간다 */
+  .bp-progress [data-slot="progress-indicator"] {
+    transition: transform 700ms var(--ease-soft);
+    animation: bp-fill 900ms var(--ease-soft) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-screen-in,
+  .animate-rise,
+  .animate-pop,
+  .animate-tab-pop,
+  .animate-fade,
+  .stagger > *,
+  .bp-progress [data-slot="progress-indicator"] {
+    animation: none;
+  }
+  .bp-progress [data-slot="progress-indicator"] {
+    transition: none;
+  }
+}

@@ -61,7 +61,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
               }
             />
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="stagger flex flex-col gap-3">
               {portfolio.holdings.map((h) => (
                 <li key={h.marketId}>
                   <HoldingCard holding={h} />
@@ -77,7 +77,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
               아직 받은 배당이 없어요. 가게 토큰을 가지고 있으면 가게가 낸 배당을 보유 수량에 비례해 받아요.
             </p>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="stagger flex flex-col gap-3">
               {portfolio.dividends.map((d, i) => (
                 <li key={`${d.shopName}-${d.label}-${i}`}>
                   <DividendCard dividend={d} />

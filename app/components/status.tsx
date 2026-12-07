@@ -105,7 +105,7 @@ export function ProgressBar({
   const pct = Math.max(0, Math.min(100, value));
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <Progress value={pct} aria-label="진행률" className="h-2 bg-muted" />
+      <Progress value={pct} aria-label="진행률" className="bp-progress h-2 bg-muted" />
       {(label || detail) && (
         <div className="flex items-center justify-between gap-3 text-[13px]">
           <span className="text-muted-foreground">{label}</span>

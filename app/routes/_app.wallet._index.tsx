@@ -35,7 +35,7 @@ export default function WalletHome({ loaderData }: Route.ComponentProps) {
       <AppBar title={<Logo className="text-[22px]" />} large />
       <Page className="gap-5">
         {wallet.notices.length > 0 && (
-          <div className="flex flex-col gap-2">
+          <div className="stagger flex flex-col gap-2">
             {wallet.notices.map((n) => (
               <NoticeBand key={n.id} notice={n} />
             ))}

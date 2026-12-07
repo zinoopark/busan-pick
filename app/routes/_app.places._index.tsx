@@ -88,7 +88,7 @@ export default function Places({ loaderData }: Route.ComponentProps) {
                 description="가게 이름이나 메뉴로 다시 찾아보세요."
               />
             ) : (
-              <ul>
+              <ul className="stagger">
                 {places.map((p) => (
                   <li key={p.id}>
                     <PlaceRow place={p} />
@@ -106,7 +106,7 @@ export default function Places({ loaderData }: Route.ComponentProps) {
             <p className="-mt-1 text-[13px] text-muted-foreground">
               관광객과 DB증권이 같은 목록을 봐요. 좋아요가 많이 모인 가게에 DB증권이 ITO를 제안해요.
             </p>
-            <ol>
+            <ol className="stagger">
               {places.map((p, i) => (
                 <li key={p.id}>
                   <PlaceRow place={p} rank={i + 1} />

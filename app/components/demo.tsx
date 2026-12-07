@@ -264,11 +264,14 @@ export function DemoSheetContent({
     <div className="flex flex-col gap-4 pt-2">
       <StepDots step={state.step} />
 
+      {/* 상태 상자는 도는 중·끝·단계가 바뀔 때마다 새로 떠오르고, 도는 중의 문구는 바뀔 때마다 스며든다 */}
       {running ? (
-        <div className="flex flex-col gap-3 rounded-xl bg-surface p-4" role="status" aria-live="polite">
+        <div key="running" className="flex animate-rise flex-col gap-3 rounded-xl bg-surface p-4" role="status" aria-live="polite">
           <p className="flex items-center gap-2 text-[15px] font-bold">
-            <LoaderCircle aria-hidden className="size-4 animate-spin text-brand" />
-            {running.label}
+            <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-brand" />
+            <span key={running.label} className="animate-fade">
+              {running.label}
+            </span>
           </p>
           <ProgressBar
             value={(running.done / Math.max(1, running.total)) * 100}
@@ -277,7 +280,7 @@ export function DemoSheetContent({
           />
         </div>
       ) : state.finished ? (
-        <div className="flex flex-col gap-1.5 rounded-xl bg-brand-soft p-4">
+        <div key="finished" className="flex animate-rise flex-col gap-1.5 rounded-xl bg-brand-soft p-4">
           <p className="flex items-center gap-2 text-[16px] font-bold text-brand-strong">
             <PartyPopper aria-hidden className="size-5" />
             시연이 끝났어요
@@ -288,7 +291,7 @@ export function DemoSheetContent({
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5 rounded-xl bg-surface p-4">
+        <div key={`step-${state.step}`} className="flex animate-rise flex-col gap-1.5 rounded-xl bg-surface p-4">
           <p className="text-[13px] font-semibold text-brand">지금 단계</p>
           <p className="text-[16px] font-bold">{state.title}</p>
           <p className="text-[14px] leading-relaxed text-foreground/80">{state.hint}</p>
@@ -316,7 +319,7 @@ export function DemoSheetContent({
       )}
 
       {!state.finished && state.next && (
-        <div className="flex flex-col gap-1">
+        <div key={`next-${state.step}`} className="flex animate-fade flex-col gap-1">
           <p className="text-[14px] font-bold">다음 단계로 가면</p>
           <p className="text-[14px] leading-relaxed text-muted-foreground">{state.next}</p>
         </div>
@@ -367,13 +370,23 @@ export function DemoSheetContent({
 }
 
 function StepDots({ step }: { step: number }) {
+  // 시트가 열린 채로 단계가 넘어가면 새로 찬 점만 튕긴다(처음 열 때는 가만히)
+  const shown = useRef(step);
+  const grew = step > shown.current ? shown.current : step;
+  useEffect(() => {
+    shown.current = step;
+  }, [step]);
   return (
     <div className="flex items-center gap-2">
       <div className="flex gap-1.5" aria-hidden>
         {[1, 2, 3, 4].map((n) => (
           <span
-            key={n}
-            className={cn("size-2.5 rounded-full", n <= step ? "bg-brand" : "bg-muted ring-1 ring-border")}
+            key={`${n}-${n <= step}`}
+            className={cn(
+              "size-2.5 rounded-full transition-colors duration-500",
+              n <= step ? "bg-brand" : "bg-muted ring-1 ring-border",
+              n > grew && n <= step && "animate-pop",
+            )}
           />
         ))}
       </div>

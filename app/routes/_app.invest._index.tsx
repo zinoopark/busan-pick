@@ -54,7 +54,7 @@ export default function Invest({ loaderData }: Route.ComponentProps) {
               {open.length === 0 ? (
                 <EmptyState icon={Store} title="지금 청약 중인 ITO가 없어요" />
               ) : (
-                <ul className="flex flex-col gap-3">
+                <ul className="stagger flex flex-col gap-3">
                   {open.map((ito) => (
                     <li key={ito.id}>
                       <ItoCard ito={ito} />
@@ -65,7 +65,7 @@ export default function Invest({ loaderData }: Route.ComponentProps) {
             </Section>
             {closed.length > 0 && (
               <Section title="끝난 공모">
-                <ul className="flex flex-col gap-3">
+                <ul className="stagger flex flex-col gap-3">
                   {closed.map((ito) => (
                     <li key={ito.id}>
                       <ItoCard ito={ito} />
@@ -77,7 +77,7 @@ export default function Invest({ loaderData }: Route.ComponentProps) {
           </>
         ) : (
           <>
-            <ul className="-mt-2">
+            <ul className="stagger -mt-2">
               {markets.map((m) => (
                 <li key={m.id}>
                   <TokenRow item={m} />

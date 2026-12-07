@@ -1,6 +1,6 @@
 // 가입 뒤 화면들의 틀: 시연 띠, 시연 조작(S21), 아래 탭. 로그인과 본인확인을 마친 사람만.
 import { CircleAlert } from "lucide-react";
-import { isRouteErrorResponse, Link, Outlet, useNavigation } from "react-router";
+import { isRouteErrorResponse, Link, Outlet, useMatches, useNavigation } from "react-router";
 
 import { requireViewer } from "~/.server/viewer";
 import { BottomTabs } from "~/components/bottom-tabs";
@@ -25,7 +25,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         <DemoBanner />
         <NavProgress />
         <main className="flex flex-1 flex-col">
-          <Outlet />
+          <Screen />
         </main>
         <BottomTabs />
       </DemoProvider>
@@ -60,6 +60,21 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       </main>
       <BottomTabs />
     </PhoneFrame>
+  );
+}
+
+/**
+ * 화면이 바뀌면 새 화면이 살짝 떠오르며 나타난다(app.css animate-screen-in).
+ * 화면은 이 틀 바로 아래 경로 하나다. 그 안의 하위 경로(예: 마켓 화면 위의 사고팔기 시트)나 주소의 ?뒤가 바뀔 때는 다시 움직이지 않는다.
+ */
+function Screen() {
+  const matches = useMatches();
+  const at = matches.findIndex((m) => m.id === "routes/_app");
+  const screen = matches[at + 1]?.pathname ?? "";
+  return (
+    <div key={screen} className="flex flex-1 flex-col animate-screen-in">
+      <Outlet />
+    </div>
   );
 }
 

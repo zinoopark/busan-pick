@@ -325,6 +325,8 @@ export default function Design() {
           <StageSteps stage={null} />
         </Block>
 
+        <MotionBlock />
+
         <Block title="알림 띠(지갑 홈)">
           {NOTICES.map((n) => (
             <NoticeBand key={n.id} notice={n} />
@@ -372,6 +374,60 @@ export default function Design() {
         </Block>
       </main>
     </PhoneFrame>
+  );
+}
+
+/** 움직임: app.css의 움직임 규칙을 눌러서 다시 볼 수 있게 */
+function MotionBlock() {
+  const [run, setRun] = useState(0);
+  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [pct, setPct] = useState(35);
+  return (
+    <Block
+      title="움직임"
+      note="곡선은 둘: 부드럽게 멈추는 ease-soft, 살짝 튕기는 ease-pop. 화면 전환 260ms, 목록은 35ms씩 차례로(9번째부터 같이), 진행 막대는 0에서 차오른다. 줄인 움직임을 켠 기기에서는 모두 꺼져요."
+    >
+      <CTAButton size="md" tone="neutral" onClick={() => setRun((n) => n + 1)}>
+        다시 보기
+      </CTAButton>
+      <Caption>화면 전환(animate-screen-in): 새 화면이 6px 떠오르며 나타남</Caption>
+      <Surface key={`screen-${run}`} className="animate-screen-in text-[14px]">
+        새 화면
+      </Surface>
+      <Caption>목록(stagger): 위에서부터 차례로</Caption>
+      <ul key={`list-${run}`} className="stagger flex flex-col gap-2">
+        {["USDC", "KRW", "이재모피자", "씨앗호떡 바스켓", "본전돼지국밥"].map((name) => (
+          <li key={name} className="rounded-lg bg-surface px-4 py-3 text-[14px] font-semibold">
+            {name}
+          </li>
+        ))}
+      </ul>
+      <Caption>결과 체크(animate-pop)</Caption>
+      <div key={`pop-${run}`} className="flex justify-center">
+        <span className="flex size-12 animate-pop items-center justify-center rounded-full bg-brand text-[20px] font-bold text-brand-foreground">
+          ✓
+        </span>
+      </div>
+      <Caption>세그먼트: 고른 칸이 미끄러짐</Caption>
+      <Segmented
+        label="사기 팔기"
+        value={side}
+        onChange={setSide}
+        options={[
+          { value: "buy", label: "사기" },
+          { value: "sell", label: "팔기" },
+        ]}
+      />
+      <Caption>진행 막대: 값이 바뀌면 따라감</Caption>
+      <ProgressBar key={`bar-${run}`} value={pct} label="청약 진행률" detail={`${pct}%`} />
+      <div className="grid grid-cols-3 gap-2">
+        {[20, 64, 100].map((v) => (
+          <CTAButton key={v} size="md" tone="neutral" onClick={() => setPct(v)}>
+            {v}%
+          </CTAButton>
+        ))}
+      </div>
+    </Block>
   );
 }
 

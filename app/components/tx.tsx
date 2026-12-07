@@ -40,7 +40,7 @@ export function TxList({ txs, limit, className }: { txs: Tx[]; limit?: number; c
   const visible = limit && !expanded ? txs.slice(0, limit) : txs;
   const hidden = txs.length - visible.length;
   return (
-    <ul className={cn("flex flex-col", className)}>
+    <ul className={cn("stagger flex flex-col", className)}>
       {visible.map((tx) => (
         <li
           key={tx.signature}

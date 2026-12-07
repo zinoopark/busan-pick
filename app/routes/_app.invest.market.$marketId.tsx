@@ -78,7 +78,7 @@ export default function MarketItemPage({ loaderData }: Route.ComponentProps) {
 
         {bundle && item.members && (
           <Section title="묶인 가게">
-            <ul>
+            <ul className="stagger">
               {item.members.map((m) => (
                 <li key={m.name}>
                   {m.placeId ? (

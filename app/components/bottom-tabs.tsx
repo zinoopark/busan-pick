@@ -44,11 +44,16 @@ export function BottomTabs({
                 to={tab.to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors",
+                  "flex h-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-[color,transform] duration-200 active:scale-95",
                   active ? "text-foreground" : "text-muted-foreground/70 hover:text-muted-foreground",
                 )}
               >
-                <Icon aria-hidden className="size-6" strokeWidth={active ? 2.3 : 1.8} />
+                <Icon
+                  key={active ? "on" : "off"}
+                  aria-hidden
+                  className={cn("size-6", active && "animate-tab-pop")}
+                  strokeWidth={active ? 2.3 : 1.8}
+                />
                 {tab.label}
               </Link>
             </li>
