@@ -24,6 +24,10 @@ export type SubAccount = { phase: PhaseNum; requested: number; allocated: number
 
 const todo = (name: string) => new Error(`program.${name}: IDL 연결 전`);
 
+export function programId(): PublicKey { throw todo("programId"); }
+export async function ixInitialize(_krwMint: PublicKey): Promise<TransactionInstruction> { throw todo("ixInitialize"); }
+export async function configExists(): Promise<boolean> { throw todo("configExists"); }
+
 export function itoPda(_shareMint: PublicKey): PublicKey { throw todo("itoPda"); }
 export function poolPda(_shareMint: PublicKey): PublicKey { throw todo("poolPda"); }
 export function poolShareVault(_shareMint: PublicKey): PublicKey { throw todo("poolShareVault"); }
