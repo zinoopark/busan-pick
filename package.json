@@ -22,7 +22,8 @@
     "test:report": "playwright show-report",
     "test:free": "playwright test --grep-invert @sol",
     "test:sol": "REQUIRE_SOL=1 playwright test --grep @sol",
-    "test:all": "pnpm test:contract && REQUIRE_SOL=1 playwright test"
+    "test:all": "pnpm test:contract && REQUIRE_SOL=1 playwright test",
+    "health": "node --env-file=.env.local --import tsx scripts/health.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",
