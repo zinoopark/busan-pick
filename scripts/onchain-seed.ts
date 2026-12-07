@@ -108,6 +108,63 @@ async function hotteok(reg: ChainRegistry) {
   await saveRegistry(reg);
 }
 
+/**
+ * pnpm seed reset-prices — 공유 가게(본전·초량)와 씨앗호떡 바스켓의 값을 처음 값(config의 targetPrice)으로 되돌린다.
+ * 시연과 테스트에서 사고판 만큼 값이 움직이므로 데모데이 전에 쓴다. 시연용 지갑이 풀과 거래해서 맞춘다.
+ */
+export async function resetPrices() {
+  const { amountInForOut, amountOutForIn } = await import("../app/.server/real/onchain");
+  const reg = await loadRegistry(true);
+  const targets = [
+    ...SHARED_SHOPS.filter((s) => s.state === "trading").map((s) => ({ name: s.tokenName, key: s.key as "bonjeon" | "choryang", target: s.targetPrice! })),
+    { name: BUNDLE.name, key: "hotteok" as const, target: BUNDLE.targetPrice },
+  ];
+  const trader = walletKeypair(reg.wallets.demo[0]);
+  const krw = pk(reg.krwMint);
+  for (const t of targets) {
+    const m = reg.shared[t.key];
+    if (!m) continue;
+    const mint = pk(m.mint);
+    const [r] = await P.fetchReserves([mint]);
+    if (!r) continue;
+    const price = r.krw / r.share;
+    const gap = (price - t.target) / t.target;
+    if (Math.abs(gap) < 0.001) {
+      log(`■ ${t.name}: ${Math.round(price).toLocaleString()}원, 그대로`);
+      continue;
+    }
+    // 목표 값에 가장 가까워지는 수량을 이분 탐색
+    const after = (q: number) =>
+      gap > 0
+        ? (r.krw - amountOutForIn(q, r.share, r.krw)) / (r.share + q) // 팔아서 내린다
+        : (r.krw + amountInForOut(q, r.krw, r.share)) / (r.share - q); // 사서 올린다
+    let lo = 0;
+    let hi = gap > 0 ? r.share : r.share - 1;
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (gap > 0 ? after(mid) > t.target : after(mid) < t.target) lo = mid;
+      else hi = mid;
+    }
+    const qty = Math.abs(after(lo) - t.target) <= Math.abs(after(hi) - t.target) ? lo : hi;
+    if (qty === 0) continue;
+    const ixs = [ensureAtaIx(mint, trader.publicKey), ensureAtaIx(krw, trader.publicKey)];
+    if (gap > 0) {
+      // 팔 토큰이 모자라면(바스켓은 ops가 발행 권한을 가짐) 채운다
+      const [held] = await balances(trader.publicKey, [mint]);
+      if (held < BigInt(qty)) {
+        if (t.key !== "hotteok") throw new Error(`${t.name}: 팔 토큰이 모자랍니다(${held} < ${qty})`);
+        ixs.push(...mintToIxs(mint, trader.publicKey, BigInt(qty) - held));
+      }
+      ixs.push(await P.ixSwap({ shareMint: mint, user: trader.publicKey, krwToShare: false, exactOut: false, amount: qty, limit: 0 }));
+    } else {
+      ixs.push(await P.ixSwap({ shareMint: mint, user: trader.publicKey, krwToShare: true, exactOut: true, amount: qty, limit: 10_000_000_000 }));
+    }
+    const sig = await sendIxs(ixs, [trader]);
+    const [r2] = await P.fetchReserves([mint]);
+    log(`■ ${t.name}: ${Math.round(price).toLocaleString()}원 → ${Math.round(r2!.krw / r2!.share).toLocaleString()}원 (목표 ${t.target.toLocaleString()}, ${gap > 0 ? "팖" : "삼"} ${qty}개)`, explorerTxUrl(sig));
+  }
+}
+
 export async function shared() {
   const reg = await loadRegistry(true);
   const ops = opsKeypair();

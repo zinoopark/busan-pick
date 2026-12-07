@@ -3,6 +3,7 @@
 //   pnpm seed base    — KRW·USDC 토큰, 서버 보관 지갑, 처음 잔액
 //   pnpm seed places  — 시연 가게를 카카오에서 찾아 places 표에 넣는다(KAKAO_REST_API_KEY 필요)
 //   pnpm seed shared  — 공유 가게의 ITO·풀·값(계약 배포 뒤, onchain-seed.ts)
+//   pnpm seed reset-prices — 공유 가게·바스켓 값을 처음 값으로(데모데이 전)
 import { Keypair, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { sql } from "drizzle-orm";
 
@@ -142,9 +143,14 @@ async function seedPlaces() {
 }
 
 const cmd = process.argv[2];
-const run = { base, places: seedPlaces, shared: async () => (await import("./onchain-seed")).shared() }[cmd ?? ""];
+const run = {
+  base,
+  places: seedPlaces,
+  shared: async () => (await import("./onchain-seed")).shared(),
+  "reset-prices": async () => (await import("./onchain-seed")).resetPrices(),
+}[cmd ?? ""];
 if (!run) {
-  console.log("사용법: pnpm seed <base|places|shared>");
+  console.log("사용법: pnpm seed <base|places|shared|reset-prices>");
   process.exit(1);
 }
 run!()
