@@ -12,7 +12,8 @@ export const CANDLE_INTERVALS = [
 ] as const;
 export type IntervalKey = (typeof CANDLE_INTERVALS)[number]["key"];
 
-const KST = 9 * 60 * 60;
+/** 한국 시각(UTC+9)과 UTC의 차이(초) */
+export const KST = 9 * 60 * 60;
 
 export const intervalSec = (key: IntervalKey) => CANDLE_INTERVALS.find((i) => i.key === key)!.sec;
 

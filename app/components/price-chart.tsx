@@ -5,14 +5,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Skeleton } from "~/components/ui/skeleton";
-import { CANDLE_INTERVALS, type Candle, formatCandleTime, formatTick, type IntervalKey, intervalSec, pickInterval, toCandles } from "~/lib/candles";
+import {
+  CANDLE_INTERVALS,
+  type Candle,
+  formatCandleTime,
+  formatTick,
+  type IntervalKey,
+  intervalSec,
+  KST,
+  pickInterval,
+  toCandles,
+} from "~/lib/candles";
 import type { PricePoint } from "~/lib/types";
 import { cn } from "~/lib/utils";
 
 import { formatInt } from "./format";
 import { Section } from "./page";
 
-type ChartResponse = { ok: true; points: PricePoint[] } | { ok: false; error: string };
+const DAY = 24 * 60 * 60;
+
+type ChartResponse ={ ok: true; points: PricePoint[] } | { ok: false; error: string };
 
 type Chart = {
   setCandles: (candles: Candle[]) => void;
@@ -81,8 +93,8 @@ export function PriceChart({ marketId, refreshKey }: { marketId: string; refresh
         <p className="rounded-xl bg-surface px-4 py-6 text-center text-[14px] text-muted-foreground">아직 거래가 없어요.</p>
       ) : (
         <>
-          <OhlcLine candle={shown} />
-          <CandleCanvas candles={candles} onHover={setHover} />
+          <OhlcLine candle={shown} sec={intervalSec(interval)} />
+          <CandleCanvas candles={candles} sec={intervalSec(interval)} onHover={setHover} />
           <p className="text-[12px] leading-relaxed text-muted-foreground">
             풀 거래 <span className="num">{formatInt(points.length)}</span>건으로 만든 캔들이에요. 값은 거래 직후 풀의 KRW ÷
             토큰(유니스왑과 같은 방식), 시각은 체인 기록 그대로예요. 차트:{" "}
@@ -96,14 +108,17 @@ export function PriceChart({ marketId, refreshKey }: { marketId: string; refresh
   );
 }
 
+/** 캔들 하나의 시각 글: 1일 캔들은 날짜만, 나머지는 날짜와 시각 */
+const candleLabel = (time: number, sec: number) => (sec >= DAY ? formatTick(time, true) : formatCandleTime(time, true));
+
 /** 고른(또는 마지막) 캔들의 시각과 시가·고가·저가·종가 */
-function OhlcLine({ candle }: { candle: Candle | null }) {
+function OhlcLine({ candle, sec }: { candle: Candle | null; sec: number }) {
   if (!candle) return null;
   const up = candle.close >= candle.open;
   const v = (n: number) => formatInt(Math.round(n));
   return (
     <div className="-mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px]">
-      <span className="font-semibold text-foreground">{formatCandleTime(candle.time, true)}</span>
+      <span className="font-semibold text-foreground">{candleLabel(candle.time, sec)}</span>
       <span className="text-muted-foreground">
         시가 <span className="num font-semibold text-foreground">{v(candle.open)}</span>
       </span>
@@ -123,14 +138,20 @@ function OhlcLine({ candle }: { candle: Candle | null }) {
   );
 }
 
-/** 캔들을 그리는 칸. 라이브러리는 브라우저에서만 불러온다 */
-function CandleCanvas({ candles, onHover }: { candles: Candle[]; onHover: (c: Candle | null) => void }) {
+/**
+ * 캔들을 그리는 칸. 라이브러리는 브라우저에서만 불러온다.
+ * 라이브러리는 시각을 UTC로 보고 날이 바뀌는 눈금을 정하므로, 시각을 한국 시각만큼(KST) 밀어서 넘기고
+ * 글로 바꿀 때 되돌린다. 그래야 날짜 눈금이 한국 자정에 붙고 1일 캔들 아래에 날짜가 나온다.
+ */
+function CandleCanvas({ candles, sec, onHover }: { candles: Candle[]; sec: number; onHover: (c: Candle | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<Chart | null>(null);
   const latest = useRef(candles);
   const hoverRef = useRef(onHover);
+  const secRef = useRef(sec);
   latest.current = candles;
   hoverRef.current = onHover;
+  secRef.current = sec;
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -156,14 +177,17 @@ function CandleCanvas({ candles, onHover }: { candles: Candle[]; onHover: (c: Ca
           borderVisible: false,
           timeVisible: true,
           secondsVisible: false,
-          fixLeftEdge: true,
+          // 오른쪽(지금)은 고정. 왼쪽까지 고정하면 캔들이 몇 개 없을 때 칸을 채우려고 한 개가 화면 절반만큼 넓어진다
           fixRightEdge: true,
-          tickMarkFormatter: (time: unknown, type: number) => formatTick(Number(time), type < lw.TickMarkType.Time),
+          maxBarSpacing: 24, // 캔들이 적으면 이 폭으로 오른쪽에 붙고 왼쪽은 빈다(새로 상장한 종목처럼)
+          // 1일 캔들은 늘 날짜(캔들이 하나뿐이면 라이브러리가 날이 바뀌는 눈금인지 모른다)
+          tickMarkFormatter: (time: unknown, type: number) =>
+            formatTick(Number(time) - KST, type < lw.TickMarkType.Time || secRef.current >= DAY),
         },
         localization: {
           locale: "ko-KR",
           priceFormatter: (p: number) => formatInt(Math.round(p)),
-          timeFormatter: (time: unknown) => formatCandleTime(Number(time), true),
+          timeFormatter: (time: unknown) => candleLabel(Number(time) - KST, secRef.current),
         },
         crosshair: { mode: lw.CrosshairMode.Magnet },
         handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
@@ -179,13 +203,19 @@ function CandleCanvas({ candles, onHover }: { candles: Candle[]; onHover: (c: Ca
         priceLineStyle: lw.LineStyle.Dotted,
       });
       c.subscribeCrosshairMove((param) => {
-        const t = typeof param.time === "number" ? param.time : null;
+        const t = typeof param.time === "number" ? param.time - KST : null;
         hoverRef.current(t === null ? null : latest.current.find((k) => k.time === t) ?? null);
       });
       chart.current = {
         setCandles: (list) => {
           series.setData(
-            list.map((k) => ({ time: k.time as import("lightweight-charts").UTCTimestamp, open: k.open, high: k.high, low: k.low, close: k.close })),
+            list.map((k) => ({
+              time: (k.time + KST) as import("lightweight-charts").UTCTimestamp,
+              open: k.open,
+              high: k.high,
+              low: k.low,
+              close: k.close,
+            })),
           );
           c.timeScale().fitContent();
         },
