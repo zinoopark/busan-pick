@@ -46,9 +46,10 @@ export async function createMintIxs(opts: {
   decimals: number;
   uri?: string;
   handOverTo?: PublicKey;
+  mint?: Keypair; // 미리 만든 키(민트 주소로 PDA를 먼저 계산해야 할 때)
 }): Promise<{ mint: Keypair; ixs: TransactionInstruction[] }> {
   const ops = opsKeypair();
-  const mint = Keypair.generate();
+  const mint = opts.mint ?? Keypair.generate();
   const lamports = await withRpc((c) => getMinimumBalanceForRentExemptMint(c));
   const ixs: TransactionInstruction[] = [
     SystemProgram.createAccount({
