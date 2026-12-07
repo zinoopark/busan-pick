@@ -1,5 +1,6 @@
 import {
   isRouteErrorResponse,
+  Link,
   Links,
   Meta,
   Outlet,
@@ -7,8 +8,35 @@ import {
   ScrollRestoration,
 } from "react-router";
 
+import { getService } from "~/.server/service";
+import { DemoBanner } from "~/components/demo-banner";
+import { PhoneFrame, type RootLoaderData } from "~/components/phone-frame";
+import { Toaster } from "~/components/ui/sonner";
+
 import type { Route } from "./+types/root";
 import "./app.css";
+
+export const links: Route.LinksFunction = () => [
+  { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+  { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+];
+
+/** PC 옆 칸의 "폰으로 열기" 주소와 이재모피자 결제 QR(components/phone-frame.tsx) */
+export async function loader({ request }: Route.LoaderArgs): Promise<RootLoaderData> {
+  const origin = new URL(request.url).origin;
+  try {
+    const service = await getService();
+    const pay = await service.demoPayTarget();
+    return { origin, payQr: pay.qrPayload, payShopName: pay.shopName };
+  } catch {
+    return { origin, payQr: null, payShopName: null };
+  }
+}
+
+export function shouldRevalidate() {
+  return false;
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -19,6 +47,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
+        <meta name="theme-color" content="#ffffff" />
         <Meta />
         <Links />
       </head>
@@ -32,32 +61,46 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      <Toaster theme="light" position="top-center" offset={44} mobileOffset={{ top: 40 }} />
+    </>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "문제가 생겼습니다";
+  let message = "문제가 생겼어요";
   let details = "잠시 뒤 다시 시도해 주세요.";
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "오류";
+    message = error.status === 404 ? "찾는 화면이 없어요" : "문제가 생겼어요";
     details =
-      error.status === 404 ? "찾는 화면이 없습니다." : error.statusText || details;
+      error.status === 404 ? "주소를 다시 확인해 주세요." : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
     stack = error.stack;
   }
 
   return (
-    <main className="mx-auto max-w-[430px] p-6">
-      <h1 className="text-xl font-bold">{message}</h1>
-      <p className="mt-2 text-muted-foreground">{details}</p>
-      {stack && (
-        <pre className="mt-4 w-full overflow-x-auto text-xs">
-          <code>{stack}</code>
-        </pre>
-      )}
-    </main>
+    <PhoneFrame side={false}>
+      <DemoBanner />
+      <main className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+        <h1 className="text-[22px] font-bold">{message}</h1>
+        <p className="text-[15px] text-muted-foreground">{details}</p>
+        <Link
+          to="/"
+          className="mt-4 inline-flex h-12 items-center rounded-lg bg-brand px-6 text-[15px] font-semibold text-brand-foreground"
+        >
+          처음 화면으로
+        </Link>
+        {stack && (
+          <pre className="mt-6 w-full overflow-x-auto rounded-xl bg-surface p-4 text-left text-xs">
+            <code>{stack}</code>
+          </pre>
+        )}
+      </main>
+    </PhoneFrame>
   );
 }
