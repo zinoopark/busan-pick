@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+/*
+ * 부산픽 디자인 토큰 — 원본은 이 파일. 확인은 /design 페이지.
+ * 결정: docs/DECISIONS.md "디자인 시스템"
+ *  - 라이트 모드만. 회색은 Radix mauve, 포인트는 솔라나 보라 #8433F2.
+ *  - 등락은 한국 관례: 상승 빨강 ▲, 하락 파랑 ▼.
+ */
+
+@theme inline {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-heading: var(--font-sans);
+
+  /* shadcn 의미 색 */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* 부산픽 색 */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-strong: var(--brand-strong);
+  --color-up: var(--up);
+  --color-up-soft: var(--up-soft);
+  --color-down: var(--down);
+  --color-down-soft: var(--down-soft);
+  --color-surface: var(--surface);
+  --color-canvas: var(--canvas);
+
+  /* 모서리: 버튼 lg=12px, 카드 xl≈16px */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.34);
+  --radius-2xl: calc(var(--radius) * 1.67);
+  --radius-3xl: calc(var(--radius) * 2);
+  --radius-4xl: calc(var(--radius) * 2.67);
+}
+
+:root {
+  --radius: 0.75rem;
+
+  /* 바탕과 글자 (Radix mauve) */
+  --background: #ffffff;
+  --foreground: #211f26; /* mauve12 */
+  --card: #ffffff;
+  --card-foreground: #211f26;
+  --popover: #ffffff;
+  --popover-foreground: #211f26;
+  --muted: #f2eff3; /* mauve3 */
+  --muted-foreground: #65636d; /* mauve11, 흰 바탕 대비 5.9 */
+  --accent: #eae7ec; /* mauve4 */
+  --accent-foreground: #211f26;
+  --border: #e3dfe6; /* mauve5 */
+  --input: #dbd8e0; /* mauve6 */
+
+  /* 포인트: 솔라나 보라 */
+  --primary: #8433f2; /* 흰 글자 대비 5.62 */
+  --primary-foreground: #ffffff;
+  --secondary: #f3ecfe;
+  --secondary-foreground: #6420c7;
+  --ring: #8433f2;
+  --brand: #8433f2;
+  --brand-foreground: #ffffff;
+  --brand-soft: #f3ecfe;
+  --brand-strong: #6420c7;
+
+  /* 등락 (한국 관례) */
+  --up: #d92d35; /* 흰 바탕 대비 4.80 */
+  --up-soft: #fdecec;
+  --down: #2563eb; /* 흰 바탕 대비 5.17 */
+  --down-soft: #e9f0fe;
+  --destructive: #d92d35;
+
+  /* 면 */
+  --surface: #f5f4f7; /* 카드를 나누는 회색 면 */
+  --canvas: #ecebef; /* PC에서 폰 열 바깥 */
+
+  --chart-1: #8433f2;
+  --chart-2: #b48af7;
+  --chart-3: #d92d35;
+  --chart-4: #2563eb;
+  --chart-5: #65636d;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-canvas text-foreground antialiased;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* 금액과 수량: 폭이 고정된 숫자 */
+@utility num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
