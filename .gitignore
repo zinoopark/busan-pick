@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# anchor (Solana program workspace)
+anchor/target
+anchor/node_modules
+anchor/.anchor
+anchor/test-ledger

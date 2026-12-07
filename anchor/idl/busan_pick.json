@@ -1,0 +1,2303 @@
+{
+  "address": "G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg",
+  "metadata": {
+    "name": "busan_pick",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Busan Pick: ITO escrow, STO issuance, constant-product AMM and dividends"
+  },
+  "instructions": [
+    {
+      "name": "advance",
+      "docs": [
+        "Admin: Priority -> General -> Settling | Cancelled."
+      ],
+      "discriminator": [
+        7,
+        56,
+        108,
+        201,
+        36,
+        20,
+        57,
+        89
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ito",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_ito",
+      "docs": [
+        "Admin: opens an ITO (phase Priority). The share mint authority must already be the ITO PDA."
+      ],
+      "discriminator": [
+        149,
+        92,
+        139,
+        181,
+        203,
+        45,
+        87,
+        33
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "krw_mint",
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "share_mint",
+          "docs": [
+            "Created by the server (with Metaplex metadata) whose mint authority was then handed to",
+            "the ito PDA, so only this program can issue the share token."
+          ]
+        },
+        {
+          "name": "ito",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  116,
+                  111
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "share_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ito"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "CreateItoParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "create_pool",
+      "docs": [
+        "lp_provider (+ fee payer): creates the share/KRW pool with the given reserves."
+      ],
+      "discriminator": [
+        233,
+        146,
+        209,
+        142,
+        207,
+        104,
+        64,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "fee_payer",
+          "docs": [
+            "Pays rent and fees (the server)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "lp_provider",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "krw_mint",
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "share_mint"
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "share_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "share_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  115,
+                  104,
+                  97,
+                  114,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "krw_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  107,
+                  114,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "lp_share",
+          "writable": true
+        },
+        {
+          "name": "lp_krw",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "share_amount",
+          "type": "u64"
+        },
+        {
+          "name": "krw_amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "declare_dividend",
+      "docs": [
+        "Shop (+ fee payer): funds a dividend round with `per_token * supply` KRW."
+      ],
+      "discriminator": [
+        206,
+        106,
+        30,
+        236,
+        34,
+        108,
+        240,
+        167
+      ],
+      "accounts": [
+        {
+          "name": "fee_payer",
+          "docs": [
+            "Pays rent and fees (the server)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "shop",
+          "docs": [
+            "Pays the dividend in KRW."
+          ],
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "krw_mint",
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "share_mint"
+        },
+        {
+          "name": "dividend",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  118
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "share_mint"
+              },
+              {
+                "kind": "arg",
+                "path": "round"
+              }
+            ]
+          }
+        },
+        {
+          "name": "dividend_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  118,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "dividend"
+              }
+            ]
+          }
+        },
+        {
+          "name": "shop_krw",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "round",
+          "type": "u16"
+        },
+        {
+          "name": "per_token",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "grant_priority",
+      "docs": [
+        "Admin: marks a wallet as eligible for the priority subscription."
+      ],
+      "discriminator": [
+        126,
+        253,
+        64,
+        34,
+        84,
+        44,
+        168,
+        158
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ito"
+        },
+        {
+          "name": "wallet",
+          "docs": [
+            "only its address is recorded."
+          ]
+        },
+        {
+          "name": "eligibility",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  108,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ito"
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "initialize",
+      "docs": [
+        "Creates the global config. Signer = admin (also payer)."
+      ],
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "krw_mint",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "docs": [
+        "Admin: after every subscription is settled, issue the liquidity portion and pay out the escrow."
+      ],
+      "discriminator": [
+        54,
+        174,
+        193,
+        67,
+        17,
+        41,
+        132,
+        38
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ito",
+          "writable": true
+        },
+        {
+          "name": "share_mint",
+          "writable": true,
+          "relations": [
+            "ito"
+          ]
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ito"
+              }
+            ]
+          }
+        },
+        {
+          "name": "lp_provider_share",
+          "writable": true
+        },
+        {
+          "name": "lp_provider_krw",
+          "writable": true
+        },
+        {
+          "name": "shop_krw",
+          "docs": [
+            "May be the same account as `lp_provider_krw` (direct supply: shop == lp_provider)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "pay_dividend",
+      "docs": [
+        "Crank for one holder account: pays `amount * per_token` KRW once."
+      ],
+      "discriminator": [
+        83,
+        88,
+        75,
+        60,
+        118,
+        104,
+        51,
+        42
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Pays the receipt rent and fees (the server)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "dividend",
+          "writable": true
+        },
+        {
+          "name": "dividend_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  118,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "dividend"
+              }
+            ]
+          }
+        },
+        {
+          "name": "holder_share",
+          "docs": [
+            "Any holder's share token account (including the pool's share vault)."
+          ]
+        },
+        {
+          "name": "recipient_krw",
+          "docs": [
+            "Must be owned by `holder_share.owner`, or by `pool.lp_provider` when",
+            "`holder_share` is the pool's share vault."
+          ],
+          "writable": true
+        },
+        {
+          "name": "receipt",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  105,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "dividend"
+              },
+              {
+                "kind": "account",
+                "path": "holder_share"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "docs": [
+            "Required when `holder_share` is the pool's share vault."
+          ],
+          "optional": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settle",
+      "docs": [
+        "Crank for one subscription: mint the allocation and refund the rest (or everything when cancelled)."
+      ],
+      "discriminator": [
+        175,
+        42,
+        185,
+        87,
+        144,
+        131,
+        102,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "ito",
+          "writable": true,
+          "relations": [
+            "subscription"
+          ]
+        },
+        {
+          "name": "subscription",
+          "writable": true
+        },
+        {
+          "name": "subscriber_krw",
+          "writable": true
+        },
+        {
+          "name": "subscriber_share",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ito"
+              }
+            ]
+          }
+        },
+        {
+          "name": "share_mint",
+          "writable": true,
+          "relations": [
+            "ito"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "subscribe",
+      "docs": [
+        "Subscriber (+ separate fee payer): deposits `qty * price_krw` KRW into the escrow."
+      ],
+      "discriminator": [
+        254,
+        28,
+        191,
+        138,
+        156,
+        179,
+        183,
+        53
+      ],
+      "accounts": [
+        {
+          "name": "fee_payer",
+          "docs": [
+            "Pays rent and fees (the server); subscribers hold no SOL."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "subscriber",
+          "signer": true
+        },
+        {
+          "name": "ito",
+          "writable": true
+        },
+        {
+          "name": "eligibility",
+          "docs": [
+            "Required in the priority period: PDA `[\"elig\", ito, subscriber]`."
+          ],
+          "optional": true
+        },
+        {
+          "name": "subscription",
+          "docs": [
+            "PDA `[\"sub\", ito, subscriber, [ito.phase as u8]]` (Priority=0, General=1).",
+            "Not auto-resolvable from the IDL; derive it on the client."
+          ],
+          "writable": true
+        },
+        {
+          "name": "subscriber_krw",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ito"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "qty",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "swap",
+      "docs": [
+        "User: constant-product swap, exact in or exact out, with a slippage limit."
+      ],
+      "discriminator": [
+        248,
+        198,
+        158,
+        145,
+        225,
+        117,
+        135,
+        200
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "docs": [
+            "Trader. The transaction fee payer (the server) is set on the transaction, not here."
+          ],
+          "signer": true
+        },
+        {
+          "name": "share_mint"
+        },
+        {
+          "name": "pool",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "share_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "share_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  115,
+                  104,
+                  97,
+                  114,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "krw_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  107,
+                  114,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_share",
+          "writable": true
+        },
+        {
+          "name": "user_krw",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "krw_to_share",
+          "type": "bool"
+        },
+        {
+          "name": "exact_out",
+          "type": "bool"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "limit",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "update_config",
+      "docs": [
+        "Admin: replaces the admin and/or KRW mint (escape hatch, not in the original spec)."
+      ],
+      "discriminator": [
+        29,
+        158,
+        252,
+        191,
+        10,
+        83,
+        219,
+        99
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_admin",
+          "type": "pubkey"
+        },
+        {
+          "name": "krw_mint",
+          "type": "pubkey"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "Dividend",
+      "discriminator": [
+        145,
+        220,
+        242,
+        245,
+        253,
+        161,
+        159,
+        220
+      ]
+    },
+    {
+      "name": "Eligibility",
+      "discriminator": [
+        53,
+        74,
+        180,
+        116,
+        197,
+        25,
+        67,
+        67
+      ]
+    },
+    {
+      "name": "Ito",
+      "discriminator": [
+        213,
+        127,
+        87,
+        101,
+        177,
+        15,
+        6,
+        139
+      ]
+    },
+    {
+      "name": "Pool",
+      "discriminator": [
+        241,
+        154,
+        109,
+        4,
+        17,
+        177,
+        109,
+        188
+      ]
+    },
+    {
+      "name": "Receipt",
+      "discriminator": [
+        39,
+        154,
+        73,
+        106,
+        80,
+        102,
+        145,
+        153
+      ]
+    },
+    {
+      "name": "Subscription",
+      "discriminator": [
+        64,
+        7,
+        26,
+        135,
+        102,
+        132,
+        98,
+        33
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "DividendDeclared",
+      "discriminator": [
+        117,
+        166,
+        113,
+        76,
+        235,
+        100,
+        120,
+        76
+      ]
+    },
+    {
+      "name": "DividendPaid",
+      "discriminator": [
+        110,
+        105,
+        120,
+        179,
+        70,
+        190,
+        199,
+        35
+      ]
+    },
+    {
+      "name": "ItoCreated",
+      "discriminator": [
+        130,
+        228,
+        148,
+        59,
+        102,
+        104,
+        144,
+        78
+      ]
+    },
+    {
+      "name": "ItoListed",
+      "discriminator": [
+        188,
+        190,
+        42,
+        178,
+        96,
+        38,
+        211,
+        58
+      ]
+    },
+    {
+      "name": "PhaseAdvanced",
+      "discriminator": [
+        123,
+        52,
+        118,
+        23,
+        154,
+        234,
+        206,
+        41
+      ]
+    },
+    {
+      "name": "PoolCreated",
+      "discriminator": [
+        202,
+        44,
+        41,
+        88,
+        104,
+        220,
+        157,
+        82
+      ]
+    },
+    {
+      "name": "Settled",
+      "discriminator": [
+        232,
+        210,
+        40,
+        17,
+        142,
+        124,
+        145,
+        238
+      ]
+    },
+    {
+      "name": "Subscribed",
+      "discriminator": [
+        135,
+        59,
+        105,
+        76,
+        190,
+        236,
+        138,
+        228
+      ]
+    },
+    {
+      "name": "Swapped",
+      "discriminator": [
+        217,
+        52,
+        52,
+        83,
+        147,
+        135,
+        96,
+        109
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "Unauthorized",
+      "msg": "Signer is not the configured admin"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidParams",
+      "msg": "Invalid parameters"
+    },
+    {
+      "code": 6002,
+      "name": "InvalidShareMint",
+      "msg": "Share mint must have the ITO PDA as mint authority, zero supply and zero decimals"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidMint",
+      "msg": "Token account mint does not match"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidOwner",
+      "msg": "Token account owner does not match"
+    },
+    {
+      "code": 6005,
+      "name": "ZeroAmount",
+      "msg": "Amount must be greater than zero"
+    },
+    {
+      "code": 6006,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6007,
+      "name": "InvalidPhase",
+      "msg": "Not allowed in the current ITO phase"
+    },
+    {
+      "code": 6008,
+      "name": "SubscriptionClosed",
+      "msg": "Subscription period is closed"
+    },
+    {
+      "code": 6009,
+      "name": "NotEligible",
+      "msg": "Wallet is not eligible for the priority subscription"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidSubscription",
+      "msg": "Subscription does not belong to this ITO"
+    },
+    {
+      "code": 6011,
+      "name": "AlreadySettled",
+      "msg": "Subscription is already settled"
+    },
+    {
+      "code": 6012,
+      "name": "NotAllSettled",
+      "msg": "All subscriptions must be settled before listing"
+    },
+    {
+      "code": 6013,
+      "name": "InsufficientEscrow",
+      "msg": "Escrow balance is insufficient"
+    },
+    {
+      "code": 6014,
+      "name": "SameMint",
+      "msg": "Share mint and KRW mint must differ"
+    },
+    {
+      "code": 6015,
+      "name": "InsufficientLiquidity",
+      "msg": "Pool reserves are insufficient"
+    },
+    {
+      "code": 6016,
+      "name": "SlippageExceeded",
+      "msg": "Slippage limit exceeded"
+    },
+    {
+      "code": 6017,
+      "name": "ZeroOutput",
+      "msg": "Swap output would be zero"
+    },
+    {
+      "code": 6018,
+      "name": "InvariantViolated",
+      "msg": "Constant product invariant violated"
+    },
+    {
+      "code": 6019,
+      "name": "InvalidPool",
+      "msg": "Pool account is required for the pool vault and must match it"
+    },
+    {
+      "code": 6020,
+      "name": "InvalidRecipient",
+      "msg": "Recipient KRW account owner is not entitled to this dividend"
+    },
+    {
+      "code": 6021,
+      "name": "NothingToPay",
+      "msg": "Holder account has no tokens to be paid"
+    },
+    {
+      "code": 6022,
+      "name": "ZeroSupply",
+      "msg": "Share mint supply is zero"
+    },
+    {
+      "code": 6023,
+      "name": "DividendOverpaid",
+      "msg": "Dividend payments would exceed the funded amount"
+    }
+  ],
+  "types": [
+    {
+      "name": "Config",
+      "docs": [
+        "Global settings. PDA `[\"config\"]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "krw_mint",
+            "docs": [
+              "KRW won stablecoin mint (0 decimals)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CreateItoParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "shop",
+            "docs": [
+              "Wallet that receives the proceeds."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "lp_provider",
+            "docs": [
+              "Wallet that receives the liquidity portion and supplies the pool."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "price_krw",
+            "type": "u64"
+          },
+          {
+            "name": "offer_qty",
+            "type": "u64"
+          },
+          {
+            "name": "priority_qty",
+            "type": "u64"
+          },
+          {
+            "name": "liquidity_qty",
+            "type": "u64"
+          },
+          {
+            "name": "min_raise_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Dividend",
+      "docs": [
+        "One dividend round. PDA `[\"div\", share_mint, round as u16 LE]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "share_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "u16"
+          },
+          {
+            "name": "per_token",
+            "docs": [
+              "KRW per share token."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "funded",
+            "docs": [
+              "`per_token * share_mint.supply` deposited into the vault."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "paid",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DividendDeclared",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "dividend",
+            "type": "pubkey"
+          },
+          {
+            "name": "share_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "u16"
+          },
+          {
+            "name": "per_token",
+            "type": "u64"
+          },
+          {
+            "name": "funded",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DividendPaid",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "dividend",
+            "type": "pubkey"
+          },
+          {
+            "name": "holder_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Eligibility",
+      "docs": [
+        "Priority subscription eligibility (tourists who liked the shop before the ITO was proposed).",
+        "PDA `[\"elig\", ito, wallet]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ito",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ito",
+      "docs": [
+        "One public offering (ITO) of a shop's share token. PDA `[\"ito\", share_mint]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "share_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "krw_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "shop",
+            "docs": [
+              "Wallet that receives the proceeds (minus the liquidity portion)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "lp_provider",
+            "docs": [
+              "Wallet that receives the liquidity portion and supplies the pool",
+              "(DB securities for the lending method, the shop itself for the direct method)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "price_krw",
+            "docs": [
+              "Offer price per share token in KRW."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "offer_qty",
+            "docs": [
+              "Quantity sold by subscription (priority + general)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "priority_qty",
+            "docs": [
+              "Priority portion of `offer_qty` (e.g. 20%)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "liquidity_qty",
+            "docs": [
+              "Share tokens minted to `lp_provider` at listing for the pool."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "min_raise_bps",
+            "docs": [
+              "Minimum raise in basis points of `offer_qty` (8000 = 80%)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "Phase"
+              }
+            }
+          },
+          {
+            "name": "priority_requested",
+            "type": "u64"
+          },
+          {
+            "name": "general_requested",
+            "type": "u64"
+          },
+          {
+            "name": "general_cap",
+            "docs": [
+              "Set when the priority period closes: `offer_qty - min(priority_requested, priority_qty)`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "sub_count",
+            "type": "u32"
+          },
+          {
+            "name": "settled_count",
+            "type": "u32"
+          },
+          {
+            "name": "allocated_total",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "escrow_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ItoCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ito",
+            "type": "pubkey"
+          },
+          {
+            "name": "share_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "shop",
+            "type": "pubkey"
+          },
+          {
+            "name": "lp_provider",
+            "type": "pubkey"
+          },
+          {
+            "name": "price_krw",
+            "type": "u64"
+          },
+          {
+            "name": "offer_qty",
+            "type": "u64"
+          },
+          {
+            "name": "priority_qty",
+            "type": "u64"
+          },
+          {
+            "name": "liquidity_qty",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ItoListed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ito",
+            "type": "pubkey"
+          },
+          {
+            "name": "allocated_total",
+            "type": "u64"
+          },
+          {
+            "name": "liquidity_qty",
+            "type": "u64"
+          },
+          {
+            "name": "liquidity_krw",
+            "type": "u64"
+          },
+          {
+            "name": "shop_krw",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Phase",
+      "docs": [
+        "ITO lifecycle. Borsh encodes it as one byte: Priority=0, General=1, Settling=2,",
+        "Cancelled=3, Listed=4 (the same byte is used in the subscription PDA seed)."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Priority"
+          },
+          {
+            "name": "General"
+          },
+          {
+            "name": "Settling"
+          },
+          {
+            "name": "Cancelled"
+          },
+          {
+            "name": "Listed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PhaseAdvanced",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ito",
+            "type": "pubkey"
+          },
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "Phase"
+              }
+            }
+          },
+          {
+            "name": "general_cap",
+            "type": "u64"
+          },
+          {
+            "name": "raised_qty",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pool",
+      "docs": [
+        "Constant-product pool (share token / KRW), single liquidity provider, no LP token.",
+        "PDA `[\"pool\", share_mint]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "share_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "krw_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "share_vault",
+            "docs": [
+              "`[\"pool_share\", pool]`"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "krw_vault",
+            "docs": [
+              "`[\"pool_krw\", pool]`"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "lp_provider",
+            "docs": [
+              "Receives the pool's share of dividends (fees accrue in the reserves)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "share_vault_bump",
+            "type": "u8"
+          },
+          {
+            "name": "krw_vault_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "share_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "lp_provider",
+            "type": "pubkey"
+          },
+          {
+            "name": "share_amount",
+            "type": "u64"
+          },
+          {
+            "name": "krw_amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Receipt",
+      "docs": [
+        "Payment receipt; its existence prevents paying the same holder account twice.",
+        "PDA `[\"paid\", dividend, holder_share_account]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "dividend",
+            "type": "pubkey"
+          },
+          {
+            "name": "holder",
+            "docs": [
+              "Holder share token account that was paid for."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "docs": [
+              "KRW token account that received the payment."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Settled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ito",
+            "type": "pubkey"
+          },
+          {
+            "name": "subscriber",
+            "type": "pubkey"
+          },
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "Phase"
+              }
+            }
+          },
+          {
+            "name": "requested",
+            "type": "u64"
+          },
+          {
+            "name": "allocated",
+            "type": "u64"
+          },
+          {
+            "name": "refund_krw",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Subscribed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ito",
+            "type": "pubkey"
+          },
+          {
+            "name": "subscriber",
+            "type": "pubkey"
+          },
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "Phase"
+              }
+            }
+          },
+          {
+            "name": "qty",
+            "type": "u64"
+          },
+          {
+            "name": "amount_krw",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Subscription",
+      "docs": [
+        "One subscription. PDA `[\"sub\", ito, subscriber, [phase as u8]]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ito",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "phase",
+            "docs": [
+              "Period the subscription was made in (Priority or General)."
+            ],
+            "type": {
+              "defined": {
+                "name": "Phase"
+              }
+            }
+          },
+          {
+            "name": "requested",
+            "docs": [
+              "Requested quantity (KRW deposited = requested * price_krw)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "allocated",
+            "docs": [
+              "Allocated quantity, set by `settle` (0 when cancelled)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "settled",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Swapped",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "krw_to_share",
+            "type": "bool"
+          },
+          {
+            "name": "amount_in",
+            "type": "u64"
+          },
+          {
+            "name": "amount_out",
+            "type": "u64"
+          },
+          {
+            "name": "reserve_share",
+            "docs": [
+              "Reserves after the swap (price = reserve_krw / reserve_share)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reserve_krw",
+            "type": "u64"
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "BPS_DENOMINATOR",
+      "docs": [
+        "Basis-point denominator for `min_raise_bps`."
+      ],
+      "type": "u64",
+      "value": "10000"
+    },
+    {
+      "name": "CONFIG_SEED",
+      "docs": [
+        "`[\"config\"]` — global settings (admin, KRW mint)."
+      ],
+      "type": "bytes",
+      "value": "[99, 111, 110, 102, 105, 103]"
+    },
+    {
+      "name": "DIVIDEND_SEED",
+      "docs": [
+        "`[\"div\", share_mint, round as u16 little-endian]` — one dividend round."
+      ],
+      "type": "bytes",
+      "value": "[100, 105, 118]"
+    },
+    {
+      "name": "DIVIDEND_VAULT_SEED",
+      "docs": [
+        "`[\"div_vault\", dividend]` — KRW funded for a dividend round (authority = dividend PDA)."
+      ],
+      "type": "bytes",
+      "value": "[100, 105, 118, 95, 118, 97, 117, 108, 116]"
+    },
+    {
+      "name": "ELIGIBILITY_SEED",
+      "docs": [
+        "`[\"elig\", ito, wallet]` — priority subscription eligibility."
+      ],
+      "type": "bytes",
+      "value": "[101, 108, 105, 103]"
+    },
+    {
+      "name": "ESCROW_SEED",
+      "docs": [
+        "`[\"escrow\", ito]` — KRW token account holding subscription money (authority = ito PDA)."
+      ],
+      "type": "bytes",
+      "value": "[101, 115, 99, 114, 111, 119]"
+    },
+    {
+      "name": "ITO_SEED",
+      "docs": [
+        "`[\"ito\", share_mint]` — one public offering per shop share mint."
+      ],
+      "type": "bytes",
+      "value": "[105, 116, 111]"
+    },
+    {
+      "name": "POOL_KRW_SEED",
+      "docs": [
+        "`[\"pool_krw\", pool]` — pool KRW vault (authority = pool PDA)."
+      ],
+      "type": "bytes",
+      "value": "[112, 111, 111, 108, 95, 107, 114, 119]"
+    },
+    {
+      "name": "POOL_SEED",
+      "docs": [
+        "`[\"pool\", share_mint]` — constant-product pool (share token / KRW)."
+      ],
+      "type": "bytes",
+      "value": "[112, 111, 111, 108]"
+    },
+    {
+      "name": "POOL_SHARE_SEED",
+      "docs": [
+        "`[\"pool_share\", pool]` — pool share-token vault (authority = pool PDA)."
+      ],
+      "type": "bytes",
+      "value": "[112, 111, 111, 108, 95, 115, 104, 97, 114, 101]"
+    },
+    {
+      "name": "RECEIPT_SEED",
+      "docs": [
+        "`[\"paid\", dividend, holder_share_account]` — receipt preventing double payment."
+      ],
+      "type": "bytes",
+      "value": "[112, 97, 105, 100]"
+    },
+    {
+      "name": "SUBSCRIPTION_SEED",
+      "docs": [
+        "`[\"sub\", ito, subscriber, [phase as u8]]` — one subscription per wallet per period."
+      ],
+      "type": "bytes",
+      "value": "[115, 117, 98]"
+    },
+    {
+      "name": "SWAP_FEE_DENOMINATOR",
+      "type": "u64",
+      "value": "1000"
+    },
+    {
+      "name": "SWAP_FEE_NUMERATOR",
+      "docs": [
+        "Swap fee 0.3%: amount_in is multiplied by 997/1000 (Uniswap V2). The fee stays in the reserves."
+      ],
+      "type": "u64",
+      "value": "997"
+    }
+  ]
+}

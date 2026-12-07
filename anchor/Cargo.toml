@@ -1,0 +1,21 @@
+[workspace]
+members = [
+    "programs/*"
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.89.0"
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+# Optimize the on-chain program for size: 445 KB -> 345 KB (about 0.26 SOL less rent per
+# deploy/upgrade buffer on devnet). Instructions stay far below the compute limits.
+opt-level = "z"
+[profile.release.build-override]
+opt-level = 3
+incremental = false
+codegen-units = 1
