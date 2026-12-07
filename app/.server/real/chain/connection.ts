@@ -9,6 +9,7 @@ import {
   type TransactionInstruction,
 } from "@solana/web3.js";
 import bs58 from "bs58";
+import { createHash } from "node:crypto";
 
 import { opsKeypair } from "./keys";
 
@@ -109,20 +110,59 @@ export async function sendIxs(
 ): Promise<string> {
   const ops = opsKeypair();
   const keys = [...new Map([ops, ...signers].map((k) => [k.publicKey.toBase58(), k])).values()];
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { blockhash, lastValidBlockHeight } = await recentBlockhash();
-    const tx = new Transaction({ feePayer: ops.publicKey, blockhash, lastValidBlockHeight });
+  const build = (b: { blockhash: string; lastValidBlockHeight: number }) => {
+    const tx = new Transaction({ feePayer: ops.publicKey, ...b });
     tx.add(...ixs);
+    return tx;
+  };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let bh = await recentBlockhash();
+    let tx = build(bh);
+    // 같은 내용의 거래를 같은 블록해시로 또 서명하면 바이트가 똑같아 체인이 앞의 것으로 보고 실행하지 않는다
+    // (예: 같은 금액을 연달아 결제, 같은 마감 명령을 두 번) → 다른 블록해시로 서명한다
+    if (signedRecently(bh.blockhash, tx)) {
+      bh = await blockhashOtherThan(bh.blockhash);
+      tx = build(bh);
+    }
+    rememberSigned(bh.blockhash, tx);
     tx.sign(...keys);
     const raw = tx.serialize();
     const signature = bs58.encode(tx.signature!);
-    await opts.beforeSend?.({ signature, lastValidBlockHeight });
-    const sent = await broadcast(raw, true);
+    await opts.beforeSend?.({ signature, lastValidBlockHeight: bh.lastValidBlockHeight });
+    const sent = await broadcast(raw, true, false);
+    // 처음 보낸 바이트를 이미 처리했다는 것은 똑같은 거래가 앞서 있었다는 뜻이다(다른 서버 인스턴스 등) → 다른 블록해시로 다시
+    if (sent === "duplicate") continue;
     // 모든 RPC가 블록해시를 모른다고 했으면 아무도 받지 않았다 → 바로 다시 서명해도 안전하다
-    if (sent !== "blockhash-unknown" && (await settle(signature, lastValidBlockHeight, raw)) === "confirmed") return signature;
+    if (sent !== "blockhash-unknown" && (await settle(signature, bh.lastValidBlockHeight, raw)) === "confirmed") return signature;
     forgetBlockhash();
   }
-  throw new Error("거래가 계속 만료돼요. 잠시 뒤 다시 해 주세요.");
+  throw new Error("거래를 보내지 못했어요(계속 만료되거나 겹쳐요). 잠시 뒤 다시 해 주세요.");
+}
+
+// 이 서버 인스턴스가 최근(2분) 서명한 (블록해시, 거래 내용)
+const recentSigned = new Map<string, number>();
+const signedKey = (blockhash: string, tx: Transaction) =>
+  `${blockhash}:${createHash("sha256").update(tx.serializeMessage()).digest("base64")}`;
+
+function signedRecently(blockhash: string, tx: Transaction): boolean {
+  const now = Date.now();
+  for (const [k, at] of recentSigned) if (now - at > 120_000) recentSigned.delete(k);
+  return recentSigned.has(signedKey(blockhash, tx));
+}
+
+function rememberSigned(blockhash: string, tx: Transaction) {
+  recentSigned.set(signedKey(blockhash, tx), Date.now());
+}
+
+/** 주어진 것과 다른 최근 블록해시(슬롯마다 바뀐다) */
+async function blockhashOtherThan(blockhash: string) {
+  for (let i = 0; i < 25; i++) {
+    forgetBlockhash();
+    const b = await recentBlockhash();
+    if (b.blockhash !== blockhash) return b;
+    await sleep(200);
+  }
+  throw new Error("새 블록해시를 받지 못했어요");
 }
 
 /**
@@ -133,10 +173,18 @@ export function awaitSignature(signature: string, lastValidBlockHeight: number):
   return settle(signature, lastValidBlockHeight);
 }
 
-/** 같은 바이트를 RPC들에 차례로 보낸다. 하나라도 받으면 "sent". */
-async function broadcast(raw: Buffer, preflight: boolean): Promise<"sent" | "unsure" | "blockhash-unknown"> {
+/**
+ * 같은 바이트를 RPC들에 차례로 보낸다. 하나라도 받으면 "sent".
+ * delivered: 이 바이트를 앞서 보낸 적이 있는지. 처음 보내는데 "이미 처리됨"이면 똑같은 거래가 앞서 있었던 것("duplicate").
+ */
+async function broadcast(
+  raw: Buffer,
+  preflight: boolean,
+  delivered: boolean,
+): Promise<"sent" | "unsure" | "blockhash-unknown" | "duplicate"> {
   const list = connections();
   let unknownBlockhash = 0;
+  let maybeDelivered = delivered;
   for (const c of list) {
     try {
       await c.sendRawTransaction(
@@ -146,10 +194,11 @@ async function broadcast(raw: Buffer, preflight: boolean): Promise<"sent" | "uns
       return "sent";
     } catch (e) {
       const msg = errorText(e);
-      if (/already been processed/i.test(msg)) return "sent";
+      if (/already been processed/i.test(msg)) return maybeDelivered ? "sent" : "duplicate";
       if (preflight && REJECTED.test(msg)) throw e;
       if (/Blockhash not found/i.test(msg)) unknownBlockhash++;
-      // 429·끊김: 받았는지 모른다 → 다음 RPC로, 그래도 안 되면 확인 단계에서 가린다
+      // 429는 받지 않은 것, 끊김·시간 초과는 받았는지 모른다 → 다음 RPC로, 그래도 안 되면 확인 단계에서 가린다
+      else if (!/429|Too Many/i.test(msg)) maybeDelivered = true;
     }
   }
   return unknownBlockhash === list.length ? "blockhash-unknown" : "unsure";
@@ -175,7 +224,7 @@ async function settle(signature: string, lastValidBlockHeight: number, raw?: Buf
           if (isConfirmed(h)) return "confirmed";
         }
       }
-      if (raw) void broadcast(raw, false).catch(() => {});
+      if (raw) void broadcast(raw, false, true).catch(() => {});
     }
   }
 }

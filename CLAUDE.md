@@ -10,6 +10,10 @@
   - `app/components/ui/` — shadcn(Radix, Maia). 손대지 않고 감싸서 쓴다.
   - `app/components/` — 부산픽 부품(디자인 시스템). `/design` 페이지에 모두 보인다.
   - `app/.server/` — 서버 전용 코드(DB, 솔라나, 카카오, 지갑 키). 클라이언트에서 import 금지.
+    - `real/chain/connection.ts` 거래 보내기(한 번 서명, 같은 바이트만 다시 보냄)·읽기 / `real/chain/units.ts` 명령 단위를 크기대로 묶어 보내기
+    - `real/ito.ts` ITO 진행(공고~배당, 명령 단위를 돌려줌) / `real/demo.ts` [다음 단계로] 단계 실행기와 단계 1~4
+    - `real/plan.ts` 시연 계획(지갑 역할, 기대값, 화면 문구, 단계마다 이재모피자 보기) / `real/amm.ts` AMM 식 / `real/config.ts` 시연 숫자 원본
+    - `real/onchain.ts` 화면 쪽 ITO·마켓·내 자산 / `real/service.ts` 화면이 부르는 서비스(`../service.ts`의 BusanPickService)
 - `anchor/` — Anchor 1.2.2 프로그램 `busan_pick`(ITO 에스크로, STO, AMM, 배당). IDL 사본은 `anchor/idl/`.
 - `docs/` — 결정 기록.
 
@@ -30,7 +34,8 @@
 - `bash scripts/deploy.sh` — Vercel 프로덕션 배포(busanpick.vercel.app). 깃 메타데이터 없이 올린다: 커밋 작성자 이메일을 Vercel이 팀원으로 못 알아보면 빌드가 거절되기 때문.
 
 ## 운영 메모
-- 로컬 서버 코드는 `.env.local`을 `node --env-file`로 읽는다. `BUSANPICK_SERVICE=real`이면 진짜 서비스, 없으면 가짜.
+- 로컬 서버 코드는 `.env.local`을 `node --env-file`로 읽는다. 서비스 구현은 진짜 하나(Neon + devnet + 카카오)다. SOL 없이 도는 테스트는 체인·DB 자리(`useConnectionsForTests`, `useDbForTests`)에서 바꿔 끼운다.
+- [다음 단계로]의 거래는 명령 단위마다 보내기 전에 서명을 `step_jobs`에 적는다. 다시 누르면 앞선 시도의 서명 결과부터 정리하고 확인된 단위는 건너뛴다. 단위 이름은 `sub:priority:<지갑>`, `settle:general:<지갑>`, `boost:3`, `pay:1:<토큰 계정>`처럼 묶음과 상관없이 정해진다.
 - ops 지갑(배포·어드민·수수료): `D1abZzsPvFzPD9P41FRW6EJsxpHu26aFBfr2cggGaZX2`. 회차 하나에 0.1 SOL 안쪽.
 - 프로그램 `G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg`(devnet). 업그레이드는 `anchor/`에서 `anchor program deploy --no-idl`, IDL 갱신은 program-metadata 0.11.0.
 - 남용 막기(app/.server/limits.ts): 가입·[처음으로]·[다음 단계로]·시연용 충전을 IP 해시·참가자·전체 기준으로 시간 창 안에서 센다. ops 지갑이 1 SOL 아래면 거래가 드는 동작을 막는다. 테스트는 SESSION_SECRET에서 만든 토큰 헤더로 횟수 제한만 건너뛴다.

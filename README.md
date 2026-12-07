@@ -100,6 +100,7 @@ flowchart LR
 - **환전·결제**: 계약 없이 SPL 전송으로 합니다. 환전은 관광객과 앱 환전 지갑의 두 전송을 한 거래에 묶습니다.
 - **남용 막기**: 심사 기간에 누구나 쓰므로, 비용이 드는 동작(가입, [처음으로], [다음 단계로], 충전)의 횟수를 IP·참여자·전체 기준으로 제한하고, 서버 지갑의 시험용 SOL이 1개 아래면 거래가 드는 동작을 멈춥니다.
 - **시연 회차**: 참여자(브라우저)마다 지갑과 이재모피자 ITO 회차가 따로 있습니다. [다음 단계로]는 그 단계의 거래(시연용 지갑 10개의 청약, 배정, 상장, 매수, 배당)를 서버가 병렬로 보내고, 진행 상황을 화면에 보입니다. 중간에 실패하면 다시 눌러 이어서 돌고, 두 번 눌러도 한 번만 돕니다.
+- **같은 거래를 두 번 실행하지 않기**: 거래는 한 번 서명한 바이트만 보냅니다(같은 바이트는 체인이 한 번만 실행). RPC가 막히면 같은 바이트를 다른 RPC로 보내고, 새로 서명하는 것은 블록해시가 만료돼 그 거래가 들어갈 수 없다는 것을 확인한 뒤뿐입니다. [다음 단계로]는 보내기 전에 서명을 적어 두어, 다시 누르면 앞선 시도의 결과부터 확인합니다.
 
 ## 기술 스택
 
@@ -109,7 +110,11 @@ React Router 7(Vite 8, SSR) · TypeScript · Tailwind CSS 4 · shadcn/ui(Radix) 
 
 ```
 app/                 웹앱 (화면 S01~S21, 서버 코드는 app/.server/)
-  .server/real/      진짜 서비스: DB, 솔라나(계약 호출), 카카오
+  .server/real/      서비스: DB, 솔라나(계약 호출), 카카오
+    chain/           거래 보내기(한 번 서명)·명령 단위 묶어 보내기·토큰
+    ito.ts           ITO 진행(공고 → 청약 → 마감 → 배정 → 상장 → 배당)
+    demo.ts          [다음 단계로] 단계 실행기와 시연 단계 1~4
+    plan.ts          시연 계획(숫자에서 나오는 기대값·문구) · config.ts 시연 숫자
 anchor/              계약 busan_pick (Rust) 과 단위 테스트, IDL(anchor/idl/)
 scripts/             시드(미리 놓아 둘 것), 통합 실행, 배포
 tests/               시나리오별 테스트 (e2e: 화면, chain: devnet)
@@ -131,7 +136,7 @@ pnpm health                  # 상태 점검(SOL·RPC·DB·카카오·프로덕�
 pnpm seed reset-prices       # 공유 가게·바스켓 값을 처음 값으로
 ```
 
-필요한 환경 변수: `DATABASE_URL`, `SOLANA_RPC_URL`, `KAKAO_REST_API_KEY`(카카오맵 사용 설정 ON), `WALLET_ENC_KEY`(32바이트 base64), `SESSION_SECRET`, `OPS_SECRET_KEY` 또는 `OPS_KEYPAIR_PATH`(배포·어드민·수수료 지갑), `BUSANPICK_SERVICE=real`.
+필요한 환경 변수: `DATABASE_URL`, `SOLANA_RPC_URL`, `KAKAO_REST_API_KEY`(카카오맵 사용 설정 ON), `WALLET_ENC_KEY`(32바이트 base64), `SESSION_SECRET`, `OPS_SECRET_KEY` 또는 `OPS_KEYPAIR_PATH`(배포·어드민·수수료 지갑).
 
 계약: `cd anchor && anchor build && anchor program deploy --no-idl`
 
