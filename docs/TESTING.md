@@ -53,6 +53,18 @@ BASE_URL=http://localhost:5173 pnpm test:e2e   # 로컬 서버에 대고
 | **1.4 시나리오 밖 기능** | 다른 지갑에서 USDC 입금 / 70% 모집 → 취소·전액 반환·발행 0·상장 불가 / 초과 청약 비례 배정(우선 12,000→6,000, 일반 40,000→24,000), 깎인 우선 몫은 일반으로 안 넘어감 / 정확히 80%면 발행 | `tests/chain/prd-1-4.spec.ts` |
 | 7장 규칙 전체(계약) | 데모 숫자 그대로의 전 과정, 비례 배정, 80% 경계, AMM 식(Uniswap V2), 배당(풀 몫은 LP에게), 이중 지급 거절, 권한 | `anchor/programs/busan_pick/tests/test_busan_pick.rs` (`pnpm test:contract`) |
 
+## 마지막 실행 결과 (2026-12-07, 프로덕션 busanpick.vercel.app · devnet)
+
+| 묶음 | 결과 | 걸린 시간 |
+|---|---|---|
+| `pnpm test:e2e` | **25개 통과**, 실패 0 (iPhone 23 + Pixel 2: 시나리오, 카메라) | 2분 30초 |
+| `pnpm test:chain` | **7개 통과**, 실패 0 | 53초 |
+| `pnpm test:contract` | **14개 통과**, 실패 0 (LiteSVM 9 + 계산 5) | 빌드 뒤 1초 |
+
+테스트를 만들며 찾아 고친 것: 같은 풀(공유 가게·바스켓)을 여러 사람이 동시에 거래하면 실제 낸 금액이 견적과 조금 달라질 수 있었다. 거래 완료 화면과 내 자산의 산 값이 견적이 아니라 **체인에 기록된 실제 금액**을 쓰도록 바꿨다(`app/.server/real/onchain.ts`의 `trade`). 테스트는 화면 금액 = 체인 변화량, 실제 금액이 견적의 2% 안인지 본다.
+
+`pnpm test:contract`는 Rust·Solana·Anchor 도구가 PATH에 있어야 한다(`anchor build`로 프로그램을 빌드한 뒤 LiteSVM으로 시험).
+
 ## 그 밖의 확인 도구
 
 - `pnpm e2e` — 화면 없이 서비스 함수로 시나리오 전체(가장 빠른 확인, 약 70초)

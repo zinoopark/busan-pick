@@ -18,7 +18,7 @@
     "test": "pnpm test:contract && playwright test",
     "test:e2e": "playwright test --project=iphone --project=pixel",
     "test:chain": "playwright test --project=chain",
-    "test:contract": "cd anchor && cargo test",
+    "test:contract": "cd anchor && anchor build && cargo test",
     "test:report": "playwright show-report"
   },
   "dependencies": {
