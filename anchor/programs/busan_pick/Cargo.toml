@@ -1,0 +1,37 @@
+[package]
+name = "busan_pick"
+version = "0.1.0"
+description = "Busan Pick: ITO escrow, STO issuance, constant-product AMM and dividends"
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "busan_pick"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = "1.2.2"
+# Default features: the `init` token-account codegen references `token_2022`/`token_interface`.
+# The program itself only uses classic SPL Token (`anchor_spl::token`).
+anchor-spl = "1.2.2"
+
+[dev-dependencies]
+# Cargo.lock pins LiteSVM's Rust-1.89-compatible dependency graph.
+litesvm = "0.15.0"
+solana-message = "4"
+solana-transaction = "4"
+solana-signer = "3"
+solana-keypair = "3"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

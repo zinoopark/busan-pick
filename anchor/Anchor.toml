@@ -1,0 +1,24 @@
+skip_local_validator = true
+
+[toolchain]
+anchor_version = "1.2.2"
+solana_version = "4.1.2"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+busan_pick = "G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg"
+
+[programs.devnet]
+busan_pick = "G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/busanpick-ops.json"
+
+[scripts]
+test = "cargo test"
+
+[hooks]
