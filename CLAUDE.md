@@ -40,6 +40,6 @@
 - [다음 단계로]의 거래는 명령 단위마다 보내기 전에 서명을 `step_jobs`에 적는다. 다시 누르면 앞선 시도의 서명 결과부터 정리하고 확인된 단위는 건너뛴다. 단위 이름은 `sub:priority:<지갑>`, `settle:general:<지갑>`, `boost:3`, `pay:1:<토큰 계정>`처럼 묶음과 상관없이 정해진다.
 - ops 지갑(배포·어드민·수수료): `D1abZzsPvFzPD9P41FRW6EJsxpHu26aFBfr2cggGaZX2`. 회차 하나에 0.1 SOL 안쪽.
 - 프로그램 `G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg`(devnet). 업그레이드는 `anchor/`에서 `anchor program deploy --no-idl`, IDL 갱신은 program-metadata 0.11.0.
-- 남용 막기(app/.server/limits.ts): 가입·[처음으로]·[다음 단계로]·시연용 충전을 IP 해시·참가자·전체 기준으로 시간 창 안에서 센다. ops 지갑이 1 SOL 아래면 거래가 드는 동작을 막는다. 테스트는 SESSION_SECRET에서 만든 토큰 헤더로 횟수 제한만 건너뛴다.
+- 남용 막기(app/.server/limits.ts): 가입·[처음으로]·[다음 단계로]·시연용 충전을 IP 해시·참가자·전체 기준으로 시간 창 안에서 센다. ops 지갑이 1 SOL 아래면 [다음 단계로]와 시연용 충전을 막는다(SOL을 가장 많이 쓰는 두 동작). 테스트는 SESSION_SECRET에서 만든 토큰 헤더로 횟수 제한만 건너뛴다.
 - 데모 영상 촬영 순서: docs/DEMO_SCRIPT.md
 - Vercel 런타임이 ESM 전용 `uuid@14`를 require하지 못해 `pnpm.overrides`로 `rpc-websockets>uuid`를 11.1.1로 고정했다.

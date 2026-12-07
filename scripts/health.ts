@@ -27,7 +27,7 @@ async function checkSol() {
   const conn = new Connection(process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com", "confirmed");
   const sol = (await conn.getBalance(opsKeypair().publicKey)) / 1e9;
   const sessions = Math.floor(sol / 0.06);
-  add(sol >= 3 ? "✅" : sol >= 1 ? "⚠️" : "❌", "ops 지갑 SOL", `${sol.toFixed(3)} SOL (전체 시연 약 ${sessions}회분, 1 SOL 아래면 앱이 거래 동작을 막음)`);
+  add(sol >= 3 ? "✅" : sol >= 1 ? "⚠️" : "❌", "ops 지갑 SOL", `${sol.toFixed(3)} SOL (전체 시연 약 ${sessions}회분, 1 SOL 아래면 [다음 단계로]·시연용 충전을 막음)`);
 }
 
 async function checkRpc() {

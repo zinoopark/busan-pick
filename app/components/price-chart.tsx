@@ -24,7 +24,7 @@ import { Section } from "./page";
 
 const DAY = 24 * 60 * 60;
 
-type ChartResponse ={ ok: true; points: PricePoint[] } | { ok: false; error: string };
+type ChartResponse = { ok: true; points: PricePoint[] } | { ok: false; error: string };
 
 type Chart = {
   setCandles: (candles: Candle[]) => void;

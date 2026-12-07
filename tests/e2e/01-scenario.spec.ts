@@ -168,7 +168,7 @@ test("PRD 11장: 시연 시나리오 1~11단계", { tag: "@sol" }, async ({ page
     expect(Math.abs(close - EXPECTED.priceAfterBoost)).toBeLessThan(EXPECTED.priceAfterBoost * 0.002);
     // 보고서(playwright-report)에서 차트 모양을 눈으로 볼 수 있게 붙인다
     const chart = page.locator("section", { has: page.getByRole("heading", { name: "값의 흐름" }) });
-    await info.attach("이재모피자 값의 흐름", { body: await chart.screenshot(), contentType: "image/png" });
+    await info.attach("이재모피자 값의 흐름", { body: await chart.screenshot({ animations: "disabled" }), contentType: "image/png" });
   });
 
   await test.step("PRD 5.7: 화면에 나온 모든 검증 기록이 devnet에서 확정", async () => {
