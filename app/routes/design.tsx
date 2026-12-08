@@ -95,9 +95,9 @@ const PLACES: PlaceSummary[] = [
 ];
 
 const MARKETS: MarketItem[] = [
-  { id: "bonjeon", kind: "shop", name: "본전돼지국밥", symbol: "본전", price: 12400, basePrice: 10000, changePct: 24, liquidityLabel: "가게 직접", feePct: 0.3, holding: 0 },
-  { id: "hotteok-basket", kind: "bundle", name: "씨앗호떡 바스켓", symbol: "호떡", price: 10600, basePrice: 10000, changePct: 6, liquidityLabel: "DB증권", feePct: 0.3, holding: 5 },
-  { id: "sample-down", kind: "shop", name: "하락 본보기", symbol: "하락", price: 9940, basePrice: 10000, changePct: -0.6, liquidityLabel: "가게 직접", feePct: 0.3, holding: 0 },
+  { id: "bonjeon", kind: "shop", name: "본전돼지국밥", symbol: "BONJEON", price: 12400, basePrice: 10000, changePct: 24, liquidityLabel: "가게 직접", feePct: 0.3, holding: 0 },
+  { id: "hotteok-basket", kind: "bundle", name: "씨앗호떡 바스켓", symbol: "HOTTEOK", price: 10600, basePrice: 10000, changePct: 6, liquidityLabel: "DB증권", feePct: 0.3, holding: 5 },
+  { id: "sample-down", kind: "shop", name: "하락 본보기", symbol: "DOWN", price: 9940, basePrice: 10000, changePct: -0.6, liquidityLabel: "가게 직접", feePct: 0.3, holding: 0 },
 ];
 
 const NOTICES: Notice[] = [

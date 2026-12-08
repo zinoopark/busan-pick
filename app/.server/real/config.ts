@@ -18,7 +18,7 @@ export const JAEMO = {
   placeId: "10070964", // 카카오: 이재모피자 본점
   name: "이재모피자 본점",
   tokenName: "이재모피자",
-  symbol: "이재모",
+  symbol: "JAEMO",
   category: "피자",
   securityType: "지분증권",
   price: 10_000,
@@ -51,17 +51,17 @@ export type SharedShop = {
 };
 
 export const SHARED_SHOPS: SharedShop[] = [
-  { key: "bonjeon", placeId: "12478775", name: "본전돼지국밥", tokenName: "본전돼지국밥", symbol: "본전", category: "국밥", baseLikes: 2_310, state: "trading", liquidity: "direct", targetPrice: 12_400 },
-  { key: "choryang", placeId: "27365831", name: "초량밀면", tokenName: "초량밀면", symbol: "초량", category: "밀면", baseLikes: 1_870, state: "trading", liquidity: "lending", targetPrice: 10_800 },
-  { key: "kalguksu", placeId: "1419994940", name: "해운대31cm해물칼국수 본점", tokenName: "해운대31cm해물칼국수", symbol: "칼국수", category: "칼국수", baseLikes: 1_420, state: "subscribing", liquidity: "direct", subscribedPct: 64 },
-  { key: "samgyetang", placeId: "10189360", name: "남포삼계탕 남포동점", tokenName: "남포삼계탕", symbol: "삼계탕", category: "삼계탕", baseLikes: 640, state: "collecting" },
+  { key: "bonjeon", placeId: "12478775", name: "본전돼지국밥", tokenName: "본전돼지국밥", symbol: "BONJEON", category: "국밥", baseLikes: 2_310, state: "trading", liquidity: "direct", targetPrice: 12_400 },
+  { key: "choryang", placeId: "27365831", name: "초량밀면", tokenName: "초량밀면", symbol: "CHORYANG", category: "밀면", baseLikes: 1_870, state: "trading", liquidity: "lending", targetPrice: 10_800 },
+  { key: "kalguksu", placeId: "1419994940", name: "해운대31cm해물칼국수 본점", tokenName: "해운대31cm해물칼국수", symbol: "KALGUK", category: "칼국수", baseLikes: 1_420, state: "subscribing", liquidity: "direct", subscribedPct: 64 },
+  { key: "samgyetang", placeId: "10189360", name: "남포삼계탕 남포동점", tokenName: "남포삼계탕", symbol: "SAMGYE", category: "삼계탕", baseLikes: 640, state: "collecting" },
 ];
 
 export const BUNDLE = {
   key: "hotteok",
   name: "씨앗호떡 바스켓",
   tokenName: "씨앗호떡 바스켓",
-  symbol: "호떡",
+  symbol: "HOTTEOK",
   basePrice: 10_000,
   targetPrice: 10_600,
   members: [
