@@ -14,6 +14,8 @@ export type ApiCtx = {
   route?: string;
   /** 같은 요청에서 나온 호출을 묶는다(Vercel 요청 ID) */
   requestId?: string;
+  /** 이 요청의 화면 언어(ko·en·ja·zh-TW). 서버가 만드는 글이 따른다 */
+  locale?: string;
 };
 
 export type ApiLogEntry = {

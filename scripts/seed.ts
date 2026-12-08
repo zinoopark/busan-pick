@@ -162,6 +162,16 @@ async function seedImages() {
   console.log("사진", ok, "곳 채움");
 }
 
+/** 사전에 없는 가게의 이름·분류를 AI로 영어·일본어·번체 중국어로 옮겨 채운다(name_i18n이 null인 곳만). */
+async function seedNames() {
+  const { isNull } = await import("drizzle-orm");
+  const { fillPlaceNames } = await import("../app/.server/real/service");
+  const rows = await getDb().select().from(schema.places).where(isNull(schema.places.nameI18n));
+  const done = await fillPlaceNames(rows);
+  for (const r of done) if (r.nameI18n) console.log("✓", r.name, "→", r.nameI18n.en?.name, "/", r.nameI18n.ja?.name, "/", r.nameI18n["zh-TW"]?.name);
+  console.log("번역", done.filter((r) => r.nameI18n).length, "/", rows.length, "곳 (나머지는 사전에 있는 시연 가게)");
+}
+
 // 테스트 하네스(tests/support/harness.ts)가 base()를 가져다 쓰므로, 명령은 이 파일을 직접 돌릴 때만
 const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 const cmd = isMain ? process.argv[2] : "";
@@ -169,11 +179,12 @@ const run = {
   base,
   places: seedPlaces,
   images: seedImages,
+  names: seedNames,
   shared: async () => (await import("./onchain-seed")).shared(),
   "reset-prices": async () => (await import("./onchain-seed")).resetPrices(),
 }[cmd ?? ""];
 if (isMain && !run) {
-  console.log("사용법: pnpm seed <base|places|images|shared|reset-prices>");
+  console.log("사용법: pnpm seed <base|places|images|names|shared|reset-prices>");
   process.exit(1);
 }
 if (isMain)

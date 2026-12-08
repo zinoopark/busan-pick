@@ -6,6 +6,7 @@
 // 그 결과를 모델에 넘겨 결과 화면을 그리게 한다.
 import { randomUUID } from "node:crypto";
 import { logApi } from "../api-log";
+import { aiModel } from "./model";
 import { MessageProcessor } from "@a2ui/web_core";
 import { basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
 
@@ -416,8 +417,7 @@ async function chat(
   return message;
 }
 
-export const DEFAULT_MODEL = "gpt-6-luna";
-export const aiModel = () => process.env.OPENAI_MODEL || DEFAULT_MODEL;
+export { aiModel, DEFAULT_MODEL } from "./model";
 
 /** 이번 요청의 토큰(측정용) */
 export const usage: { prompt_tokens: number; completion_tokens: number }[] = [];

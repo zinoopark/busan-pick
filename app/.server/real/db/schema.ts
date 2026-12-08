@@ -14,6 +14,8 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
+export type PlaceNameI18n = Partial<Record<"en" | "ja" | "zh-TW", { name: string; category: string }>>;
+
 /** 흉내 로그인 참가자. id는 쿠키에 든다. */
 export const viewers = pgTable("viewers", {
   id: text("id").primaryKey(),
@@ -88,6 +90,8 @@ export const places = pgTable("places", {
   lat: doublePrecision("lat").notNull(),
   lng: doublePrecision("lng").notNull(),
   placeUrl: text("place_url"),
+  /** 카카오 검색으로 들어온 가게의 이름·분류 번역(AI). 사전(app/lib/i18n/dict)에 있는 가게는 비워 둔다 */
+  nameI18n: jsonb("name_i18n").$type<PlaceNameI18n>(),
   imageUrl: text("image_url"), // 카카오 이미지 검색 썸네일. ""이면 찾아봤지만 없음, null이면 아직 안 찾음
   baseLikes: integer("base_likes").notNull().default(0), // 시드: 다른 관광객의 좋아요
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

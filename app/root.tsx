@@ -28,15 +28,18 @@ export const links: Route.LinksFunction = () => [
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
 ];
 
-/** PC 옆 칸의 "폰으로 열기" 주소와 이재모피자 결제 QR(components/phone-frame.tsx) */
-/** 요청마다: 이 요청에서 부르는 바깥 API(OpenAI·카카오·솔라나)의 기록에 참가자와 주소를 붙인다(app/.server/api-log.ts) */
+/**
+ * 요청마다: 이 요청에서 부르는 바깥 API(OpenAI·카카오·솔라나)의 기록에 참가자와 주소를 붙이고(app/.server/api-log.ts),
+ * 서버가 만드는 글(검색한 가게 이름 등)이 따를 언어를 알린다.
+ */
 export const middleware: Route.MiddlewareFunction[] = [
   async ({ request }, next) => {
     const viewerId = await readViewerId(request).catch(() => null);
-    return runWithApiCtx(apiCtxFromRequest(request, viewerId), next);
+    return runWithApiCtx({ ...apiCtxFromRequest(request, viewerId), locale: localeFromRequest(request) }, next);
   },
 ];
 
+/** PC 옆 칸의 "폰으로 열기" 주소와 이재모피자 결제 QR(components/phone-frame.tsx) */
 export async function loader({ request }: Route.LoaderArgs): Promise<RootLoaderData> {
   const origin = new URL(request.url).origin;
   const locale = localeFromRequest(request);

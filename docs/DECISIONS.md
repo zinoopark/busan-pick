@@ -151,3 +151,8 @@
 - 기록이 실패해도 원래 일은 막지 않는다. 대신 Vercel 로그에 같은 줄을 `[api-log]`로 찍는다. Vercel에서는 waitUntil로 응답 뒤에 쓴다.
 - 보기: `pnpm usage [시간] [참가자 ID]`. 끄기(테스트 등): `BUSANPICK_API_LOG=off`.
 - RPC 키가 든 Chainstack 주소는 남기지 않고 호스트만 남긴다.
+
+## 검색한 가게 이름의 번역 (2026-12-08)
+- 사전(app/lib/i18n/dict)에는 시연 가게만 있다. 카카오 검색으로 들어온 가게의 이름·분류는 AI(gpt-6-luna)로 한 번 옮겨 `places.name_i18n`에 둔다(검색할 때 40곳씩 한 번에, 기존 가게는 `pnpm seed names`).
+- 서버가 요청의 언어(root.tsx 미들웨어가 알림)에 맞춰 이름·분류를 바꿔 내보낸다. 사전에 있는 가게는 한국어 그대로 보내고 화면의 t()가 옮긴다.
+- 번역 호출도 api_calls에 `openai/translate.places`로 남는다.

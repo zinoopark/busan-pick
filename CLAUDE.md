@@ -30,6 +30,7 @@
 - `pnpm dev` / `pnpm typecheck` / `pnpm build`
 - `pnpm seed <base|places|shared>` — devnet과 DB에 미리 놓아 둘 것(다시 돌려도 있는 것은 건너뜀)
 - `pnpm seed images` — 사진을 아직 안 찾은 맛집(`places.image_url`이 null)을 카카오 이미지 검색 썸네일로 채운다(새로 검색한 가게는 검색할 때 채운다)
+- `pnpm seed names` — 사전에 없는 맛집(카카오 검색으로 들어온 곳)의 이름·분류를 AI로 영어·일본어·번체 중국어로 옮겨 `places.name_i18n`에 채운다(새로 검색한 가게는 검색할 때)
 - `pnpm seed reset-prices` — 공유 가게·바스켓 값을 처음 값으로(데모데이 전)
 - `pnpm usage [시간] [참가자 ID]` — 바깥 API 사용 보고(OpenAI 토큰, 카카오 호출, 솔라나 RPC·거래·수수료)를 제공자·주소·참가자별로. 참가자 ID를 주면 부름 하나하나
 - `pnpm health` — 상태 점검: SOL·RPC·DB·멈춘 단계·카카오·프로덕션·공유 가게 값·Vercel 오류(최근 1시간)

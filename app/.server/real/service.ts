@@ -26,6 +26,9 @@ import {
   SHARED_SHOPS,
   USDC_DECIMALS,
 } from "./config";
+import { apiCtx } from "../api-log";
+import { translatePlaceNames } from "../ai/translate";
+import { DICT } from "~/lib/i18n/dict";
 import { getDb, schema } from "./db";
 import { findPlaceImage, kakaoPlaceUrl, searchBusanEateries } from "./kakao";
 import * as demo from "./demo";
@@ -145,6 +148,31 @@ export async function fillPlaceImages(rows: (typeof places.$inferSelect)[]) {
   return rows.map((r) => (got.has(r.id) ? { ...r, imageUrl: got.get(r.id)! } : r));
 }
 
+/** 이름·분류 번역이 아직 없고 사전에도 없는 가게를 AI로 옮겨 적는다(40곳씩 한 번에). */
+export async function fillPlaceNames(rows: (typeof places.$inferSelect)[]) {
+  const todo = rows.filter((r) => r.nameI18n === null && !(r.name in DICT));
+  if (todo.length === 0) return rows;
+  const got = new Map<string, NonNullable<(typeof places.$inferSelect)["nameI18n"]>>();
+  for (let i = 0; i < todo.length; i += 40) {
+    const found = await translatePlaceNames(todo.slice(i, i + 40));
+    if (!found) continue; // 실패: 다음에 다시
+    for (const [id, v] of found) got.set(id, v);
+  }
+  const db = getDb();
+  await Promise.all([...got].map(([id, v]) => db.update(places).set({ nameI18n: v }).where(eq(places.id, id))));
+  return rows.map((r) => (got.has(r.id) ? { ...r, nameI18n: got.get(r.id)! } : r));
+}
+
+/** 이 요청의 언어로 가게 이름·분류(사전에 있으면 화면의 t()가 옮기므로 한국어 그대로) */
+function localName(r: typeof places.$inferSelect): { name: string; category: string } {
+  const locale = apiCtx().locale;
+  const v = locale && locale !== "ko" ? r.nameI18n?.[locale as "en" | "ja" | "zh-TW"] : undefined;
+  return {
+    name: v && !(r.name in DICT) ? v.name : r.name,
+    category: v?.category && !(r.category in DICT) ? v.category : r.category,
+  };
+}
+
 async function summarize(
   s: SessionRow,
   rows: (typeof places.$inferSelect)[],
@@ -161,8 +189,7 @@ async function summarize(
         : r.baseLikes + (counts.get(r.id) ?? 0);
     return {
       id: r.id,
-      name: r.name,
-      category: r.category,
+      ...localName(r),
       address: r.roadAddress || r.address,
       imageUrl: r.imageUrl || undefined,
       likes: likesN,
@@ -358,9 +385,10 @@ export function createRealService(): BusanPickService {
             placeUrl: sql`excluded.place_url`,
           },
         });
-      const rows = await fillPlaceImages(
-        await db.select().from(places).where(inArray(places.id, found.map((p) => p.id))),
-      );
+      const fresh = await db.select().from(places).where(inArray(places.id, found.map((p) => p.id)));
+      const [withImages, withNames] = await Promise.all([fillPlaceImages(fresh), fillPlaceNames(fresh)]);
+      const names = new Map(withNames.map((r) => [r.id, r.nameI18n]));
+      const rows = withImages.map((r) => ({ ...r, nameI18n: names.get(r.id) ?? r.nameI18n }));
       const byId = new Map(rows.map((r) => [r.id, r]));
       return summarize(s, found.map((p) => byId.get(p.id)!).filter(Boolean));
     },
