@@ -12,6 +12,7 @@ import {
 import { apiCtxFromRequest, runWithApiCtx } from "~/.server/api-log";
 import { getService } from "~/.server/service";
 import { readViewerId } from "~/.server/viewer";
+import { BusyGuard } from "~/components/busy-guard";
 import { DemoBanner } from "~/components/demo-banner";
 import { PhoneFrame, type RootLoaderData } from "~/components/phone-frame";
 import { Toaster } from "~/components/ui/sonner";
@@ -85,6 +86,7 @@ export default function App() {
   return (
     <>
       <Outlet />
+      <BusyGuard />
       <Toaster theme="light" position="top-center" offset={44} mobileOffset={{ top: 40 }} />
     </>
   );

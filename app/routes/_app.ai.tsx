@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 
 import { AppBar } from "~/components/app-bar";
+import { beginBusy } from "~/components/busy-guard";
 import { tNow, useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
@@ -107,6 +108,7 @@ export default function AiScreen() {
     async (input: Record<string, unknown>, label: string | null) => {
       if (busy) return;
       setBusy(true);
+      const done = beginBusy({ spinner: false });
       follow.current = true; // 내가 보냈으면 답까지 따라 내려간다
       const userItem: Item | null = label ? { id: uid(), role: "user", text: label } : null;
       if (userItem) setItems((xs) => [...xs, userItem]);
@@ -143,6 +145,7 @@ export default function AiScreen() {
         setItems((xs) => [...xs, { id: uid(), role: "error", text: t("서버에 닿지 못했어요. 연결을 확인해 주세요.") }]);
       } finally {
         setBusy(false);
+        done();
       }
     },
     [busy, renderer, revalidator, t],

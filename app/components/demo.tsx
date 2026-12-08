@@ -11,6 +11,7 @@ import type { DemoProgress, DemoState } from "~/lib/types";
 import { cn } from "~/lib/utils";
 
 import { BottomSheet } from "./bottom-sheet";
+import { beginBusy } from "./busy-guard";
 import { CTAButton } from "./buttons";
 import { ProgressBar } from "./status";
 import { TxList } from "./tx";
@@ -157,11 +158,12 @@ export function DemoProvider({ state, children }: { state: DemoState; children: 
   const onReset = async () => {
     setBusy("reset");
     setError(null);
+    const done = beginBusy(); // [처음으로] 동안 다른 동작을 막는다(짧다)
     const result = await callDemoApi({
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ intent: "reset" }),
-    });
+    }).finally(done);
     setBusy(null);
     if ("error" in result) {
       setError(result.error);

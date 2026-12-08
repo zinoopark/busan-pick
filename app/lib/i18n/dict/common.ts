@@ -27,6 +27,7 @@ export const common: Dict = {
   "AI 모드 켜기": ["Turn on AI mode", "AIモードをオンにする", "開啟 AI 模式"],
   "AI 모드 끄기": ["Turn off AI mode", "AIモードをオフにする", "關閉 AI 模式"],
   "기본 모드": ["Classic", "通常モード", "一般模式"],
+  "처리 중이에요": ["Working on it…", "処理中です", "處理中"],
   "좋아요 모집": ["Collecting", "いいね募集", "集讚中"],
   "청약 진행 중": ["Subscribing", "申込中", "認購中"],
   "거래 중": ["Trading", "取引中", "交易中"],
