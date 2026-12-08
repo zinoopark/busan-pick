@@ -31,10 +31,10 @@ export const common: Dict = {
   "좋아요 모집": ["Collecting", "いいね募集", "集讚中"],
   "청약 진행 중": ["Subscribing", "申込中", "認購中"],
   "거래 중": ["Trading", "取引中", "交易中"],
-  "대화로 환전·결제·청약·매매를 해요. 화면은 AI가 A2UI로 그려요.": [
-    "Exchange, pay, subscribe and trade by chatting. The AI draws the screens with A2UI.",
-    "会話で両替・決済・申込・売買ができます。画面はAIがA2UIで描きます。",
-    "用對話完成換匯、付款、認購與交易，畫面由 AI 以 A2UI 繪製。",
+  "대화로 환전·결제·청약·매매를 해요.": [
+    "Exchange, pay, subscribe and trade by chatting.",
+    "会話で両替・決済・申込・売買ができます。",
+    "用對話完成換匯、付款、認購與交易。",
   ],
   "원": [" KRW", "ウォン", "韓元"],
   "개": [" tokens", "枚", "枚"],

@@ -66,7 +66,7 @@ export function LangModeButton({ className }: { className?: string }) {
               <Bot aria-hidden className="size-[18px]" />
             </span>
             <p className="text-[14px] leading-relaxed text-muted-foreground">
-              {t("대화로 환전·결제·청약·매매를 해요. 화면은 AI가 A2UI로 그려요.")}
+              {t("대화로 환전·결제·청약·매매를 해요.")}
             </p>
           </div>
           <button
