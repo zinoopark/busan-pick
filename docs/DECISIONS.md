@@ -153,6 +153,8 @@
 - RPC 키가 든 Chainstack 주소는 남기지 않고 호스트만 남긴다.
 
 ## 검색한 가게 이름의 번역 (2026-12-08)
-- 사전(app/lib/i18n/dict)에는 시연 가게만 있다. 카카오 검색으로 들어온 가게의 이름·분류는 AI(gpt-6-luna)로 한 번 옮겨 `places.name_i18n`에 둔다(검색할 때 40곳씩 한 번에, 기존 가게는 `pnpm seed names`).
+- 가게 이름·분류의 번역 원본은 사전 `app/lib/i18n/dict/places.ts`. Claude가 옮겨 넣는다(깃에 남고 검토할 수 있다).
+- 새로 검색해 들어온 가게는 사전에 넣기 전까지 AI(gpt-6-luna)가 검색할 때 임시로 옮긴 이름(`places.name_i18n`)을 보인다. 사전이 있으면 사전이 이긴다.
+- 빠짐 확인: `pnpm i18n:check` = 코드의 t() 글이 사전에 있는지 + 사전이 세 언어를 다 갖췄는지(한글이 남지 않았는지, {변수}가 같은지) + DB의 가게 이름·분류가 사전에 있는지. 앞의 둘은 `pnpm test:unit`(tests/unit/i18n.spec.ts)에서도 돈다.
 - 서버가 요청의 언어(root.tsx 미들웨어가 알림)에 맞춰 이름·분류를 바꿔 내보낸다. 사전에 있는 가게는 한국어 그대로 보내고 화면의 t()가 옮긴다.
 - 번역 호출도 api_calls에 `openai/translate.places`로 남는다.

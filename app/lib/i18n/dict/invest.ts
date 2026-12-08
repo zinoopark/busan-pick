@@ -2,6 +2,7 @@ import type { Dict } from "../core";
 
 // 맛집(S09·S10)과 투자: ITO 목록·공고·청약·배정 결과(S11·S13·S14·S15)
 export const invest: Dict = {
+  "아직 청약하지 않았어요": ["You haven't subscribed yet", "まだ申し込んでいません", "尚未認購"],
   // 맛집 목록
   "맛집": ["Restaurants", "グルメ", "美食"],
   "부산 맛집 검색 (예: 이재모피자, 돼지국밥)": [

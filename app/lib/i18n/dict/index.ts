@@ -3,7 +3,8 @@ import type { Dict } from "../core";
 import { common } from "./common";
 import { invest } from "./invest";
 import { market } from "./market";
+import { places } from "./places";
 import { server } from "./server";
 import { wallet } from "./wallet";
 
-export const DICT: Dict = Object.assign({}, server, wallet, invest, market, common);
+export const DICT: Dict = Object.assign({}, places, server, wallet, invest, market, common);

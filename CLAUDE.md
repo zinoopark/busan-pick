@@ -21,7 +21,7 @@
 - `docs/` — 결정 기록.
 
 ## 규칙
-- 화면 글은 한국어로 쓰고 `t()`로 감싼 뒤 `app/lib/i18n/dict/`에 영어·일본어·번체 중국어를 넣는다. 모든 화면 맨 위에 "해커톤 시연용 가상 시나리오입니다" 띠(언어를 따른다).
+- 화면 글은 한국어로 쓰고 `t()`로 감싼 뒤 `app/lib/i18n/dict/`에 영어·일본어·번체 중국어를 넣는다(빠지면 `pnpm test:unit`이 실패한다). 모든 화면 맨 위에 "해커톤 시연용 가상 시나리오입니다" 띠(언어를 따른다).
 - 색과 간격은 `app/app.css`의 토큰만 쓴다(`bg-brand`, `text-up`, `text-down`, `bg-surface` …). 금액과 수량에는 `num` 유틸리티.
 - 비밀값(지갑 키, API 키, DB 주소)은 `.env.local`과 Vercel 환경 변수에만. 깃에 넣지 않는다.
 - 커밋은 `main`에 바로. 커밋 메시지는 한국어 가능.
@@ -30,7 +30,8 @@
 - `pnpm dev` / `pnpm typecheck` / `pnpm build`
 - `pnpm seed <base|places|shared>` — devnet과 DB에 미리 놓아 둘 것(다시 돌려도 있는 것은 건너뜀)
 - `pnpm seed images` — 사진을 아직 안 찾은 맛집(`places.image_url`이 null)을 카카오 이미지 검색 썸네일로 채운다(새로 검색한 가게는 검색할 때 채운다)
-- `pnpm seed names` — 사전에 없는 맛집(카카오 검색으로 들어온 곳)의 이름·분류를 AI로 영어·일본어·번체 중국어로 옮겨 `places.name_i18n`에 채운다(새로 검색한 가게는 검색할 때)
+- `pnpm i18n:check` — 번역 빠짐 점검: 코드의 t() 글, 사전의 세 언어, DB 맛집 이름·분류. DB에서 빠진 가게가 나오면 Claude가 옮겨 `app/lib/i18n/dict/places.ts`에 넣는다
+- `pnpm seed names` — 사전에 없는 맛집의 임시 AI 번역(`places.name_i18n`)을 채운다(새로 검색한 가게는 검색할 때)
 - `pnpm seed reset-prices` — 공유 가게·바스켓 값을 처음 값으로(데모데이 전)
 - `pnpm usage [시간] [참가자 ID]` — 바깥 API 사용 보고(OpenAI 토큰, 카카오 호출, 솔라나 RPC·거래·수수료)를 제공자·주소·참가자별로. 참가자 ID를 주면 부름 하나하나
 - `pnpm health` — 상태 점검: SOL·RPC·DB·멈춘 단계·카카오·프로덕션·공유 가게 값·Vercel 오류(최근 1시간)
