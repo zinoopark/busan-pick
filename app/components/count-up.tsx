@@ -65,7 +65,8 @@ export function useCountUp(value: number, { from, memoryKey, duration = 900 }: C
       shownRef.current = v;
       setShown(v);
     };
-    if (start === undefined || start === value || reducedMotion()) {
+    // 탭이 가려져 있으면 requestAnimationFrame이 멈춰 중간 숫자에 걸린다. 바로 끝 값을 그린다.
+    if (start === undefined || start === value || reducedMotion() || document.hidden) {
       baseRef.current = value;
       set(value);
       return;
@@ -74,17 +75,39 @@ export function useCountUp(value: number, { from, memoryKey, duration = 900 }: C
     const s = start;
     const t0 = performance.now();
     let raf = 0;
+    let done = false;
+    // 끝 값은 애니메이션 프레임에 기대지 않는다: 굴리는 도중 탭이 가려지거나 프레임이 멈춰도
+    // 시간이 지나면(또는 가려지는 순간) 끝 값으로 맞춘다.
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      baseRef.current = value;
+      set(value);
+    };
+    const onVisibility = () => {
+      if (document.hidden) finish();
+    };
+    const timer = window.setTimeout(finish, duration + 100);
+    document.addEventListener("visibilitychange", onVisibility);
     set(s);
     const tick = (now: number) => {
+      if (done) return;
       const t = Math.min(1, (now - t0) / duration);
+      if (t >= 1) return finish();
       const eased = 1 - Math.pow(1 - t, 3);
-      set(t >= 1 ? value : s + (value - s) * eased);
-      if (t < 1) raf = requestAnimationFrame(tick);
-      else baseRef.current = value;
+      set(s + (value - s) * eased);
+      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => {
+      if (done) return;
+      done = true;
       cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
       baseRef.current = shownRef.current;
     };
   }, [value]);
