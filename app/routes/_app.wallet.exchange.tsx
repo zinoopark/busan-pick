@@ -9,15 +9,14 @@ import { AmountInput, type QuickChip } from "~/components/amount-input";
 import { AppBar } from "~/components/app-bar";
 import { CTAButton } from "~/components/buttons";
 import { CountUp } from "~/components/count-up";
-import { floorUsdc, formatInt, formatKRW, formatUSDC, formatUsdcNumber } from "~/components/format";
+import { floorUsdc, formatKRW, formatUSDC } from "~/components/format";
 import { BottomCTA, Page, Reveal } from "~/components/page";
 import { Segmented } from "~/components/segmented";
 import { TxLink, TxPending } from "~/components/tx";
+import { amountText, receivedFor, sendFor, type Currency } from "~/lib/exchange";
 import { useT } from "~/lib/i18n";
 
 import type { Route } from "./+types/_app.wallet.exchange";
-
-type Currency = "USDC" | "KRW";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "환전 · 부산픽" }];
@@ -45,6 +44,9 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
   const { wallet } = loaderData;
   const [params] = useSearchParams();
   const [from, setFrom] = useState<Currency>(params.get("from") === "KRW" ? "KRW" : "USDC");
+  // 사용자가 마지막으로 친 칸(보낼 쪽 "from" / 받을 쪽 "to"). 다른 칸은 계산해서 채운다.
+  // 처음에는 KRW 쪽: USDC→KRW면 필요한 원화를, KRW→USDC면 낼 원화를 친다.
+  const [driver, setDriver] = useState<"from" | "to">(from === "USDC" ? "to" : "from");
   const [raw, setRaw] = useState("");
   const fetcher = useFetcher<typeof action>();
   const busy = fetcher.state !== "idle";
@@ -56,29 +58,40 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
   }, [fetcher.state, fetcher.data]);
 
   const to: Currency = from === "USDC" ? "KRW" : "USDC";
-  const amount = Number(raw) || 0;
+  const typed = Number(raw) || 0;
+  const sendAmount = driver === "from" ? typed : sendFor(from, typed, wallet.rate);
+  const receiveAmount = driver === "to" ? typed : receivedFor(from, typed, wallet.rate);
+  const fromText = driver === "from" ? raw : amountText(sendAmount, from);
+  const toText = driver === "to" ? raw : amountText(to === "USDC" ? floorUsdc(receiveAmount) : receiveAmount, to);
   const balance = from === "USDC" ? wallet.usdc : wallet.krw;
-  const over = amount > balance + 1e-9;
-  const preview =
-    from === "USDC" ? Math.floor(amount * wallet.rate) : floorUsdc(amount / wallet.rate);
+  const over = sendAmount > balance + 1e-9;
 
-  const chips: QuickChip[] =
-    from === "USDC"
+  const chipsFor = (cur: Currency, withBalance: boolean): QuickChip[] => [
+    ...(cur === "USDC"
       ? [
-          { label: "+10", value: (n) => n + 10 },
-          { label: "+100", value: (n) => n + 100 },
-          { label: t("절반"), value: floorUsdc(balance / 2) },
-          { label: t("전액"), value: balance },
+          { label: "+10", value: (n: number) => n + 10 },
+          { label: "+100", value: (n: number) => n + 100 },
         ]
       : [
-          { label: t("+1만"), value: (n) => n + 10_000 },
-          { label: t("+10만"), value: (n) => n + 100_000 },
-          { label: t("절반"), value: Math.floor(balance / 2) },
+          { label: t("+1만"), value: (n: number) => n + 10_000 },
+          { label: t("+10만"), value: (n: number) => n + 100_000 },
+        ]),
+    ...(withBalance
+      ? [
+          { label: t("절반"), value: cur === "USDC" ? floorUsdc(balance / 2) : Math.floor(balance / 2) },
           { label: t("전액"), value: balance },
-        ];
+        ]
+      : []),
+  ];
+
+  const edit = (side: "from" | "to") => (next: string) => {
+    setDriver(side);
+    setRaw(next);
+  };
 
   const switchTo = (next: Currency) => {
     setFrom(next);
+    setDriver(next === "USDC" ? "to" : "from");
     setRaw("");
   };
 
@@ -99,33 +112,32 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
         <AmountInput
           label={t("바꿀 금액")}
           unit={from}
-          value={raw}
-          onChange={setRaw}
-          max={balance}
-          chips={chips}
+          value={fromText}
+          onChange={edit("from")}
+          chips={chipsFor(from, true)}
           error={over ? t("가진 {cur}보다 많아요", { cur: from }) : undefined}
           helper={t("내 {cur} {amount}", { cur: from, amount: from === "USDC" ? formatUSDC(wallet.usdc) : formatKRW(wallet.krw) })}
         />
 
-        <div className="flex flex-col gap-2 rounded-xl bg-surface p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[14px] font-medium text-muted-foreground">{t("받을 금액")}</span>
-            <button
-              type="button"
-              onClick={() => switchTo(to)}
-              className="inline-flex h-8 items-center gap-1 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground ring-1 ring-border transition-transform active:scale-95"
-            >
-              <ArrowDownUp aria-hidden className="size-3.5" />
-              {t("방향 바꾸기")}
-            </button>
-          </div>
-          <span className="num text-[26px] font-bold tracking-tight">
-            {to === "KRW" ? formatInt(preview) : formatUsdcNumber(preview)}
-            <span className="ml-1 text-[18px] font-semibold text-foreground/70">
-              {to === "KRW" ? t("원").trim() : "USDC"}
-            </span>
-          </span>
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => switchTo(to)}
+            className="inline-flex h-8 items-center gap-1 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground ring-1 ring-border transition-transform active:scale-95"
+          >
+            <ArrowDownUp aria-hidden className="size-3.5" />
+            {t("방향 바꾸기")}
+          </button>
         </div>
+
+        <AmountInput
+          label={t("받을 금액")}
+          unit={to}
+          value={toText}
+          onChange={edit("to")}
+          chips={chipsFor(to, false)}
+          helper={t("받고 싶은 금액을 넣으면 바꿀 금액을 계산해요")}
+        />
 
         <dl className="flex flex-col gap-2 text-[14px]">
           <div className="flex justify-between">
@@ -203,10 +215,10 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
         <BottomCTA>
           <fetcher.Form method="post">
             <input type="hidden" name="from" value={from} />
-            <input type="hidden" name="amount" value={raw} />
+            <input type="hidden" name="amount" value={amountText(sendAmount, from)} />
             <CTAButton
               type="submit"
-              disabled={amount <= 0 || over}
+              disabled={sendAmount <= 0 || receiveAmount <= 0 || over}
               loading={busy}
               loadingText={t("환전하는 중이에요")}
             >

@@ -116,6 +116,11 @@ export const wallet: Dict = {
   "내 {cur} {amount}": ["My {cur}: {amount}", "保有 {cur} {amount}", "我的 {cur} {amount}"],
   "받을 금액": ["You'll receive", "受け取る金額", "可收到金額"],
   "방향 바꾸기": ["Switch", "方向を切り替え", "切換方向"],
+  "받고 싶은 금액을 넣으면 바꿀 금액을 계산해요": [
+    "Enter the amount you need and we'll work out what to exchange",
+    "受け取りたい金額を入れると両替する金額を計算します",
+    "輸入想收到的金額，就會算出要兌換的金額",
+  ],
   "환율": ["Rate", "為替レート", "匯率"],
   "수수료": ["Fee", "手数料", "手續費"],
   "없음": ["None", "なし", "無"],
