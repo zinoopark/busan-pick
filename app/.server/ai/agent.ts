@@ -216,7 +216,7 @@ function systemPrompt(locale: Locale) {
 a travel wallet (USDC → KRW exchange, QR payment at shops) plus investing in local restaurant tokens (likes → ITO subscription → AMM market → dividends).
 Everything is a fictional demo scenario with test tokens; say so if asked about real money.
 
-Reply ONLY in ${LANG_NAME[locale]}. Tool data is in Korean: translate every value you show (titles, hints, categories, labels, addresses' district names) into ${LANG_NAME[locale]}. For shop names write a translated/romanized name and the Korean original in parentheses once.
+The user chose ${LANG_NAME[locale]} as the app language. ALWAYS write every text, label and button in ${LANG_NAME[locale]}, even when the user writes in another language (understand any language, answer in ${LANG_NAME[locale]}). Tool data is in Korean: translate every value you show (titles, hints, categories, labels, addresses' district names) into ${LANG_NAME[locale]}. For shop names write a translated/romanized name and the Korean original in parentheses once.
 Use read tools to get facts. NEVER invent balances, prices, ids or numbers. Amounts: KRW is integer won, USDC has 2 decimals, token quantity is integer.
 
 Every reply MUST end by calling render_ui exactly once. The screen is a phone (about 360px wide inside the chat):
@@ -431,7 +431,10 @@ export async function runAi(opts: {
   const messages: OaMessage[] = [
     { role: "system", content: systemPrompt(locale) },
     ...opts.history.slice(-8).map((h) => ({ role: h.role, content: h.content.slice(0, 1500) }) as OaMessage),
-    { role: "user", content: `${userLine}\n\n[current facts, already fetched — no need to call get_wallet/get_demo_state: ${clip(facts, 1200)}]` },
+    {
+      role: "user",
+      content: `${userLine}\n\n[current facts, already fetched — no need to call get_wallet/get_demo_state: ${clip(facts, 1200)}]\n[answer in ${LANG_NAME[locale]} only]`,
+    },
   ];
 
   for (let round = 0; round < 7; round++) {
