@@ -16,6 +16,7 @@ import {
   pickInterval,
   toCandles,
 } from "~/lib/candles";
+import { type Locale, useT } from "~/lib/i18n";
 import type { PricePoint } from "~/lib/types";
 import { cn } from "~/lib/utils";
 
@@ -23,6 +24,36 @@ import { formatInt } from "./format";
 import { Section } from "./page";
 
 const DAY = 24 * 60 * 60;
+
+const INTL_LOCALE: Record<Locale, string> = { ko: "ko-KR", en: "en-US", ja: "ja-JP", "zh-TW": "zh-TW" };
+
+/** 고른 언어의 시각 글(한국 시각 기준). 한국어는 ~/lib/candles의 글과 같다. */
+type TimeFmt = { candleTime: (sec: number, withDate?: boolean) => string; tick: (sec: number, dayChange: boolean) => string };
+const timeFmts = new Map<Locale, TimeFmt>();
+function timeFmt(locale: Locale): TimeFmt {
+  let f = timeFmts.get(locale);
+  if (f) return f;
+  if (locale === "ko") {
+    f = { candleTime: formatCandleTime, tick: formatTick };
+  } else {
+    const kst = (opts: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(INTL_LOCALE[locale], { timeZone: "Asia/Seoul", ...opts });
+    const hm = kst({ hour: "2-digit", minute: "2-digit", hour12: false });
+    const md = kst({ month: "numeric", day: "numeric" });
+    f = {
+      candleTime: (sec, withDate = false) => {
+        const d = new Date(sec * 1000);
+        return withDate ? `${md.format(d)} ${hm.format(d)}` : hm.format(d);
+      },
+      tick: (sec, dayChange) => {
+        const d = new Date(sec * 1000);
+        return dayChange ? md.format(d) : hm.format(d);
+      },
+    };
+  }
+  timeFmts.set(locale, f);
+  return f;
+}
 
 type ChartResponse = { ok: true; points: PricePoint[] } | { ok: false; error: string };
 
@@ -36,6 +67,7 @@ export function PriceChart({ marketId, refreshKey }: { marketId: string; refresh
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<IntervalKey | null>(null); // null이면 거래 기간에 맞춰 자동
   const [hover, setHover] = useState<Candle | null>(null);
+  const { t } = useT();
 
   useEffect(() => {
     let alive = true;
@@ -57,13 +89,16 @@ export function PriceChart({ marketId, refreshKey }: { marketId: string; refresh
   const interval = chosen ?? (points ? pickInterval(points) : "1m");
   const candles = useMemo(() => (points ? toCandles(points, intervalSec(interval)) : []), [points, interval]);
   const shown = hover ?? candles[candles.length - 1] ?? null;
+  const [notePre, notePost = ""] = t(
+    "풀 거래 {n}건으로 만든 캔들이에요. 값은 거래 직후 풀의 KRW ÷ 토큰(유니스왑과 같은 방식), 시각은 체인 기록 그대로예요. 차트:",
+  ).split("{n}");
 
   return (
     <Section
-      title="값의 흐름"
+      title={t("값의 흐름")}
       action={
         points && points.length > 0 ? (
-          <div role="group" aria-label="캔들 하나의 길이" className="flex gap-1">
+          <div role="group" aria-label={t("캔들 하나의 길이")} className="flex gap-1">
             {CANDLE_INTERVALS.map((it) => (
               <button
                 key={it.key}
@@ -78,7 +113,7 @@ export function PriceChart({ marketId, refreshKey }: { marketId: string; refresh
                   it.key === interval ? "bg-brand-soft text-brand-strong" : "text-muted-foreground hover:bg-surface",
                 )}
               >
-                {it.label}
+                {t(it.label)}
               </button>
             ))}
           </div>
@@ -86,18 +121,19 @@ export function PriceChart({ marketId, refreshKey }: { marketId: string; refresh
       }
     >
       {error ? (
-        <p className="rounded-xl bg-surface px-4 py-6 text-center text-[14px] text-muted-foreground">{error}</p>
+        <p className="rounded-xl bg-surface px-4 py-6 text-center text-[14px] text-muted-foreground">{t(error)}</p>
       ) : !points ? (
         <Skeleton className="h-[220px] rounded-xl" />
       ) : points.length === 0 ? (
-        <p className="rounded-xl bg-surface px-4 py-6 text-center text-[14px] text-muted-foreground">아직 거래가 없어요.</p>
+        <p className="rounded-xl bg-surface px-4 py-6 text-center text-[14px] text-muted-foreground">{t("아직 거래가 없어요.")}</p>
       ) : (
         <>
           <OhlcLine candle={shown} sec={intervalSec(interval)} />
           <CandleCanvas candles={candles} sec={intervalSec(interval)} onHover={setHover} />
           <p className="text-[12px] leading-relaxed text-muted-foreground">
-            풀 거래 <span className="num">{formatInt(points.length)}</span>건으로 만든 캔들이에요. 값은 거래 직후 풀의 KRW ÷
-            토큰(유니스왑과 같은 방식), 시각은 체인 기록 그대로예요. 차트:{" "}
+            {notePre}
+            <span className="num">{formatInt(points.length)}</span>
+            {notePost}{" "}
             <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer" className="underline underline-offset-2">
               TradingView Lightweight Charts™
             </a>
@@ -109,30 +145,35 @@ export function PriceChart({ marketId, refreshKey }: { marketId: string; refresh
 }
 
 /** 캔들 하나의 시각 글: 1일 캔들은 날짜만, 나머지는 날짜와 시각 */
-const candleLabel = (time: number, sec: number) => (sec >= DAY ? formatTick(time, true) : formatCandleTime(time, true));
+const candleLabel = (time: number, sec: number, locale: Locale) =>
+  sec >= DAY ? timeFmt(locale).tick(time, true) : timeFmt(locale).candleTime(time, true);
 
 /** 고른(또는 마지막) 캔들의 시각과 시가·고가·저가·종가 */
 function OhlcLine({ candle, sec }: { candle: Candle | null; sec: number }) {
+  const { t, locale } = useT();
   if (!candle) return null;
+  const [tradesPre, tradesPost = ""] = t("거래 {n}건").split("{n}");
   const up = candle.close >= candle.open;
   const v = (n: number) => formatInt(Math.round(n));
   return (
     <div className="-mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px]">
-      <span className="font-semibold text-foreground">{candleLabel(candle.time, sec)}</span>
+      <span className="font-semibold text-foreground">{candleLabel(candle.time, sec, locale)}</span>
       <span className="text-muted-foreground">
-        시가 <span className="num font-semibold text-foreground">{v(candle.open)}</span>
+        {t("시가")} <span className="num font-semibold text-foreground">{v(candle.open)}</span>
       </span>
       <span className="text-muted-foreground">
-        고가 <span className="num font-semibold text-up">{v(candle.high)}</span>
+        {t("고가")} <span className="num font-semibold text-up">{v(candle.high)}</span>
       </span>
       <span className="text-muted-foreground">
-        저가 <span className="num font-semibold text-down">{v(candle.low)}</span>
+        {t("저가")} <span className="num font-semibold text-down">{v(candle.low)}</span>
       </span>
       <span className="text-muted-foreground">
-        종가 <span className={cn("num font-semibold", up ? "text-up" : "text-down")}>{v(candle.close)}</span>
+        {t("종가")} <span className={cn("num font-semibold", up ? "text-up" : "text-down")}>{v(candle.close)}</span>
       </span>
       <span className="text-muted-foreground">
-        거래 <span className="num font-semibold text-foreground">{candle.trades}</span>건
+        {tradesPre}
+        <span className="num font-semibold text-foreground">{candle.trades}</span>
+        {tradesPost}
       </span>
     </div>
   );
@@ -149,6 +190,9 @@ function CandleCanvas({ candles, sec, onHover }: { candles: Candle[]; sec: numbe
   const latest = useRef(candles);
   const hoverRef = useRef(onHover);
   const secRef = useRef(sec);
+  const { t, locale } = useT();
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   latest.current = candles;
   hoverRef.current = onHover;
   secRef.current = sec;
@@ -182,12 +226,12 @@ function CandleCanvas({ candles, sec, onHover }: { candles: Candle[]; sec: numbe
           maxBarSpacing: 24, // 캔들이 적으면 이 폭으로 오른쪽에 붙고 왼쪽은 빈다(새로 상장한 종목처럼)
           // 1일 캔들은 늘 날짜(캔들이 하나뿐이면 라이브러리가 날이 바뀌는 눈금인지 모른다)
           tickMarkFormatter: (time: unknown, type: number) =>
-            formatTick(Number(time) - KST, type < lw.TickMarkType.Time || secRef.current >= DAY),
+            timeFmt(localeRef.current).tick(Number(time) - KST, type < lw.TickMarkType.Time || secRef.current >= DAY),
         },
         localization: {
-          locale: "ko-KR",
+          locale: INTL_LOCALE[localeRef.current],
           priceFormatter: (p: number) => formatInt(Math.round(p)),
-          timeFormatter: (time: unknown) => candleLabel(Number(time) - KST, secRef.current),
+          timeFormatter: (time: unknown) => candleLabel(Number(time) - KST, secRef.current, localeRef.current),
         },
         crosshair: { mode: lw.CrosshairMode.Magnet },
         handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
@@ -237,7 +281,7 @@ function CandleCanvas({ candles, sec, onHover }: { candles: Candle[]; sec: numbe
   return (
     <div className="relative h-[220px]">
       {!ready && <Skeleton className="absolute inset-0 rounded-xl" />}
-      <div ref={box} aria-label="캔들 차트" role="img" className={cn("absolute inset-0", ready && "animate-fade")} />
+      <div ref={box} aria-label={t("캔들 차트")} role="img" className={cn("absolute inset-0", ready && "animate-fade")} />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { Logo } from "~/components/logo";
 import { BigBalance } from "~/components/money";
 import { NoticeBand } from "~/components/notice-band";
 import { Page } from "~/components/page";
+import { useT } from "~/lib/i18n";
 import type { WalletSummary } from "~/lib/types";
 import { cn } from "~/lib/utils";
 
@@ -29,6 +30,7 @@ export default function WalletHome({ loaderData }: Route.ComponentProps) {
   const [params] = useSearchParams();
   const welcome = params.get("welcome") === "1";
   const empty = wallet.usdc === 0 && wallet.krw === 0;
+  const { t } = useT();
 
   return (
     <>
@@ -46,20 +48,20 @@ export default function WalletHome({ loaderData }: Route.ComponentProps) {
           <div className="flex flex-col gap-1 rounded-xl bg-brand-soft p-4">
             <p className="flex items-center gap-1.5 text-[15px] font-bold text-brand-strong">
               <Sparkles aria-hidden className="size-4" />
-              지갑을 만들었어요
+              {t("지갑을 만들었어요")}
             </p>
             <p className="text-[14px] leading-relaxed text-foreground/80">
-              본인확인을 마쳐서 솔라나 지갑을 만들었어요. 비밀키는 앱이 맡아 두니 따로 챙기지 않아도 돼요.
+              {t("본인확인을 마쳐서 솔라나 지갑을 만들었어요. 비밀키는 앱이 맡아 두니 따로 챙기지 않아도 돼요.")}
             </p>
           </div>
         )}
 
         <BalanceCard wallet={wallet} />
 
-        <nav aria-label="지갑 기능" className="grid grid-cols-3 gap-3">
-          <QuickAction to="/wallet/receive" icon={ArrowDown} label="받기" />
-          <QuickAction to="/wallet/exchange" icon={ArrowLeftRight} label="환전" />
-          <QuickAction to="/pay" icon={ScanLine} label="QR 결제" primary />
+        <nav aria-label={t("지갑 기능")} className="grid grid-cols-3 gap-3">
+          <QuickAction to="/wallet/receive" icon={ArrowDown} label={t("받기")} />
+          <QuickAction to="/wallet/exchange" icon={ArrowLeftRight} label={t("환전")} />
+          <QuickAction to="/pay" icon={ScanLine} label={t("QR 결제")} primary />
         </nav>
 
         {empty && (
@@ -68,9 +70,9 @@ export default function WalletHome({ loaderData }: Route.ComponentProps) {
             className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border px-4 py-3.5 transition-colors active:bg-surface"
           >
             <span>
-              <span className="block text-[15px] font-semibold">먼저 USDC를 받아 보세요</span>
+              <span className="block text-[15px] font-semibold">{t("먼저 USDC를 받아 보세요")}</span>
               <span className="block text-[13px] text-muted-foreground">
-                받기에서 시연용 충전을 누르면 500 USDC가 들어와요
+                {t("받기에서 시연용 충전을 누르면 500 USDC가 들어와요")}
               </span>
             </span>
             <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
@@ -78,7 +80,7 @@ export default function WalletHome({ loaderData }: Route.ComponentProps) {
         )}
 
         <p className="mt-auto pt-4 text-center text-[12px] text-muted-foreground">
-          부산픽 지갑은 솔라나 시험망(devnet)에서 돌아요. 실제 돈이 오가지 않아요.
+          {t("부산픽 지갑은 솔라나 시험망(devnet)에서 돌아요. 실제 돈이 오가지 않아요.")}
         </p>
       </Page>
     </>
@@ -86,14 +88,15 @@ export default function WalletHome({ loaderData }: Route.ComponentProps) {
 }
 
 function BalanceCard({ wallet }: { wallet: WalletSummary }) {
+  const { t } = useT();
   return (
-    <section aria-label="잔액" className="rounded-xl bg-surface p-5">
+    <section aria-label={t("잔액")} className="rounded-xl bg-surface p-5">
       <div className="flex items-center justify-between">
-        <span className="text-[14px] font-semibold">내 지갑</span>
+        <span className="text-[14px] font-semibold">{t("내 지갑")}</span>
         <Link
           to="/wallet/receive"
           className="num rounded-md px-1.5 py-0.5 font-mono text-[12px] text-muted-foreground hover:bg-muted"
-          title="지갑 주소"
+          title={t("지갑 주소")}
         >
           {shortAddress(wallet.address)}
         </Link>

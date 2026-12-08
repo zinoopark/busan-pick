@@ -9,6 +9,7 @@ import { formatKRW, formatQty } from "~/components/format";
 import { BottomCTA, KeyValueList, Page, ResultHero } from "~/components/page";
 import { decodeResult, isTxList } from "~/components/result-param";
 import { TxLink } from "~/components/tx";
+import { useT } from "~/lib/i18n";
 import type { TradeQuote, Tx } from "~/lib/types";
 
 import type { Route } from "./+types/_app.invest.market.$marketId_.done";
@@ -45,14 +46,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export default function TradeDone({ loaderData }: Route.ComponentProps) {
   const { result, marketId } = loaderData;
   const { quote } = result;
+  const { t } = useT();
   const bought = quote.side === "buy";
   return (
     <>
-      <AppBar title="거래 완료" />
+      <AppBar title={t("거래 완료")} />
       <Page className="gap-6">
         <ResultHero
-          title={`${result.name} ${formatQty(quote.qty)}를 ${bought ? "샀어요" : "팔았어요"}`}
-          description={`${formatKRW(quote.krw)} · 수수료 ${formatKRW(quote.fee)} 포함`}
+          title={t(bought ? "{name} {qty}를 샀어요" : "{name} {qty}를 팔았어요", {
+            name: t(result.name),
+            qty: formatQty(quote.qty),
+          })}
+          description={t("{amount} · 수수료 {fee} 포함", { amount: formatKRW(quote.krw), fee: formatKRW(quote.fee) })}
         >
           <div className="mt-4 flex flex-col items-center gap-1">
             {result.txs.map((tx) => (
@@ -64,9 +69,9 @@ export default function TradeDone({ loaderData }: Route.ComponentProps) {
         <div className="rounded-xl bg-surface px-4 py-1">
           <KeyValueList
             items={[
-              { label: bought ? "낸 금액" : "받은 금액", value: formatKRW(quote.krw) },
-              { label: "거래 전 값", value: formatKRW(quote.price) },
-              { label: "거래 뒤 값", value: formatKRW(quote.priceAfter) },
+              { label: t(bought ? "낸 금액" : "받은 금액"), value: formatKRW(quote.krw) },
+              { label: t("거래 전 값"), value: formatKRW(quote.price) },
+              { label: t("거래 뒤 값"), value: formatKRW(quote.priceAfter) },
             ]}
           />
         </div>
@@ -79,17 +84,17 @@ export default function TradeDone({ loaderData }: Route.ComponentProps) {
             <ArrowLeftRight aria-hidden className="size-4" />
           </span>
           <span className="min-w-0">
-            <span className="block text-[15px] font-semibold">떠나기 전이라면</span>
-            <span className="block text-[13px] text-muted-foreground">남은 KRW를 USDC로 바꿔 둘 수 있어요</span>
+            <span className="block text-[15px] font-semibold">{t("떠나기 전이라면")}</span>
+            <span className="block text-[13px] text-muted-foreground">{t("남은 KRW를 USDC로 바꿔 둘 수 있어요")}</span>
           </span>
         </Link>
 
         <BottomCTA className="grid grid-cols-2 gap-2">
           <CTAButton asChild tone="neutral">
-            <Link to={marketId ? "/invest?tab=market" : "/invest"}>마켓으로</Link>
+            <Link to={marketId ? "/invest?tab=market" : "/invest"}>{t("마켓으로")}</Link>
           </CTAButton>
           <CTAButton asChild>
-            <Link to="/me">내 자산 보기</Link>
+            <Link to="/me">{t("내 자산 보기")}</Link>
           </CTAButton>
         </BottomCTA>
       </Page>

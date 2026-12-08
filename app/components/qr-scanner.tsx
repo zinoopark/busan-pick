@@ -3,6 +3,7 @@
 import { CameraOff, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 type Status =
@@ -40,6 +41,7 @@ export function QrCameraScanner({
   const [status, setStatus] = useState<Status>({ kind: "starting" });
   const [attempt, setAttempt] = useState(0);
   const onResultRef = useRef(onResult);
+  const { t } = useT();
   onResultRef.current = onResult;
 
   useEffect(() => {
@@ -106,15 +108,15 @@ export function QrCameraScanner({
       {status.kind === "unavailable" ? (
         <div className="relative flex max-w-[280px] flex-col items-center gap-3 px-6 text-center">
           <CameraOff aria-hidden className="size-9 opacity-70" />
-          <p className="text-[15px] font-semibold">카메라를 쓸 수 없어요</p>
-          <p className="text-[13px] leading-relaxed opacity-75">{status.reason}</p>
+          <p className="text-[15px] font-semibold">{t("카메라를 쓸 수 없어요")}</p>
+          <p className="text-[13px] leading-relaxed opacity-75">{t(status.reason)}</p>
           <button
             type="button"
             onClick={() => setAttempt((n) => n + 1)}
             className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-full bg-background/15 px-4 text-[13px] font-semibold transition-colors hover:bg-background/25"
           >
             <RotateCcw aria-hidden className="size-3.5" />
-            다시 시도
+            {t("다시 시도")}
           </button>
         </div>
       ) : (
@@ -130,7 +132,7 @@ export function QrCameraScanner({
             )}
           </div>
           <p className="rounded-full bg-foreground/60 px-3 py-1 text-[14px] font-medium">
-            {status.kind === "starting" ? "카메라를 켜는 중이에요" : "가게의 결제 QR을 비춰 주세요"}
+            {status.kind === "starting" ? t("카메라를 켜는 중이에요") : t("가게의 결제 QR을 비춰 주세요")}
           </p>
         </div>
       )}

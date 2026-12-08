@@ -12,6 +12,7 @@ import { ErrorText } from "~/components/page";
 import { encodeResult } from "~/components/result-param";
 import { Segmented } from "~/components/segmented";
 import { ShortfallExchange } from "~/components/shortfall-exchange";
+import { useT } from "~/lib/i18n";
 import type { TradeQuote, TradeSide } from "~/lib/types";
 
 import type { QuoteResponse } from "./api.quote";
@@ -48,6 +49,7 @@ const TOO_BIG = Number.MAX_SAFE_INTEGER / 2;
 
 export default function TradeSheet({ loaderData, actionData }: Route.ComponentProps) {
   const { side, item, wallet, initialQty, quote: initialQuote } = loaderData;
+  const { t } = useT();
   const navigate = useNavigate();
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting" && navigation.formData?.get("intent") === "trade";
@@ -86,41 +88,41 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
   const chips: QuickChip[] =
     side === "buy"
       ? [
-          { label: "1개", value: 1 },
-          { label: "5개", value: 5 },
-          { label: "10개", value: 10 },
-          { label: "20개", value: 20 },
+          { label: formatQty(1), value: 1 },
+          { label: formatQty(5), value: 5 },
+          { label: formatQty(10), value: 10 },
+          { label: formatQty(20), value: 20 },
         ]
       : [
-          { label: "1개", value: 1 },
-          { label: "5개", value: 5 },
-          { label: "절반", value: Math.floor(item.holding / 2) },
-          { label: "전부", value: item.holding },
+          { label: formatQty(1), value: 1 },
+          { label: formatQty(5), value: 5 },
+          { label: t("절반"), value: Math.floor(item.holding / 2) },
+          { label: t("전부"), value: item.holding },
         ];
 
   return (
     <BottomSheet
       open
       onOpenChange={(open) => !open && close()}
-      title={item.name}
+      title={t(item.name)}
       description={
         <span className="num">
-          지금 값 {formatKRW(item.price)} · 거래 수수료 {item.feePct}%
+          {t("지금 값 {price} · 거래 수수료 {fee}%", { price: formatKRW(item.price), fee: item.feePct })}
         </span>
       }
     >
       <div className="flex flex-col gap-5 pt-1">
         <Segmented
-          label="사기 또는 팔기"
+          label={t("사기 또는 팔기")}
           value={side}
           options={[
-            { value: "buy", label: "사기", to: "?side=buy" },
-            { value: "sell", label: "팔기", to: "?side=sell" },
+            { value: "buy", label: t("사기"), to: "?side=buy" },
+            { value: "sell", label: t("팔기"), to: "?side=sell" },
           ]}
         />
 
         <AmountInput
-          label={side === "buy" ? "살 수량" : "팔 수량"}
+          label={t(side === "buy" ? "살 수량" : "팔 수량")}
           unit="QTY"
           value={raw}
           onChange={setRaw}
@@ -128,30 +130,30 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
           min={0}
           max={side === "sell" ? item.holding : undefined}
           chips={chips}
-          error={overHolding ? "가진 수량보다 많이 팔 수 없어요" : tooBig ? "풀에 있는 수량보다 많아요" : undefined}
-          helper={side === "sell" ? `내 보유 ${formatQty(item.holding)}` : undefined}
+          error={overHolding ? t("가진 수량보다 많이 팔 수 없어요") : tooBig ? t("풀에 있는 수량보다 많아요") : undefined}
+          helper={side === "sell" ? t("내 보유 {qty}", { qty: formatQty(item.holding) }) : undefined}
         />
 
         <div className="flex flex-col gap-2 rounded-xl bg-surface p-4 text-[14px]" aria-live="polite">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-muted-foreground">{side === "buy" ? "예상 금액" : "받을 금액"}</span>
+            <span className="text-muted-foreground">{t(side === "buy" ? "예상 금액" : "받을 금액")}</span>
             <span className="num text-[20px] font-bold">
               {quote && !tooBig ? (
-                `약 ${formatKRW(quote.krw)}`
+                t("약 {amount}", { amount: formatKRW(quote.krw) })
               ) : qty >= 1 && !tooBig ? (
-                <LoaderCircle aria-label="계산하는 중" className="size-5 animate-spin text-muted-foreground" />
+                <LoaderCircle aria-label={t("계산하는 중")} className="size-5 animate-spin text-muted-foreground" />
               ) : (
                 "—"
               )}
             </span>
           </div>
-          <Row label="수수료(0.3%) 포함" value={quote && !tooBig ? formatKRW(quote.fee) : "—"} />
+          <Row label={t("수수료(0.3%) 포함")} value={quote && !tooBig ? formatKRW(quote.fee) : "—"} />
           <Row
-            label="거래 뒤 값"
+            label={t("거래 뒤 값")}
             value={quote && !tooBig ? `${formatKRW(quote.price)} → ${formatKRW(quote.priceAfter)}` : "—"}
           />
           <Row
-            label={side === "buy" ? "내 KRW" : "내 보유"}
+            label={t(side === "buy" ? "내 KRW" : "내 보유")}
             value={side === "buy" ? formatKRW(wallet.krw) : formatQty(item.holding)}
           />
         </div>
@@ -160,7 +162,7 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
           <ShortfallExchange shortfallKrw={shortfall} usdcBalance={wallet.usdc} rate={wallet.rate} />
         )}
 
-        {actionData && !actionData.ok && <ErrorText>{actionData.error}</ErrorText>}
+        {actionData && !actionData.ok && <ErrorText>{t(actionData.error)}</ErrorText>}
 
         <Form method="post" preventScrollReset>
           <input type="hidden" name="intent" value="trade" />
@@ -170,9 +172,9 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
             type="submit"
             disabled={qty < 1 || !quote || overHolding || tooBig || shortfall > 0}
             loading={submitting}
-            loadingText="거래를 기록하는 중이에요"
+            loadingText={t("거래를 기록하는 중이에요")}
           >
-            {side === "buy" ? "사기" : "팔기"}
+            {t(side === "buy" ? "사기" : "팔기")}
           </CTAButton>
         </Form>
       </div>

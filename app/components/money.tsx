@@ -1,4 +1,5 @@
 // 금액과 등락. KRW는 "원", USDC는 소수 둘째 자리. 등락은 한국 관례(상승 빨강 ▲, 하락 파랑 ▼).
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 import { CountUp, type CountUpOptions } from "./count-up";
@@ -45,7 +46,8 @@ export function BigBalance({
   className?: string;
 }) {
   const format = unit === "USDC" ? formatUsdcNumber : formatInt;
-  const unitText = unit === "KRW" ? "원" : unit === "USDC" ? "USDC" : "개";
+  const { t } = useT();
+  const unitText = unit === "KRW" ? t("원").trim() : unit === "USDC" ? "USDC" : t("개").trim();
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       {label && <div className="text-[13px] font-medium text-muted-foreground">{label}</div>}
@@ -105,7 +107,7 @@ export function PriceChange({
       )}
     >
       {arrow && <span aria-hidden className="text-[0.75em]">{arrow}</span>}
-      {change !== undefined && change !== 0 && <span>{formatInt(Math.abs(change))}원</span>}
+      {change !== undefined && change !== 0 && <span>{formatKRW(Math.abs(change))}</span>}
       <span>{formatPct(rounded)}</span>
     </span>
   );

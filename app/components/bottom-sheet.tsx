@@ -9,6 +9,7 @@ import {
   DrawerPortal,
   DrawerTitle,
 } from "~/components/ui/drawer";
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 export function BottomSheet({
@@ -31,6 +32,7 @@ export function BottomSheet({
   children: React.ReactNode;
   className?: string;
 }) {
+  const { t } = useT();
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerPortal>
@@ -57,7 +59,7 @@ export function BottomSheet({
                 {description}
               </DrawerDescription>
             ) : (
-              <DrawerDescription className="sr-only">{typeof title === "string" ? title : "시트"}</DrawerDescription>
+              <DrawerDescription className="sr-only">{typeof title === "string" ? title : t("시트")}</DrawerDescription>
             )}
           </div>
           <div className="overflow-y-auto px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">{children}</div>

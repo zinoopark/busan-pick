@@ -1,6 +1,7 @@
 // S01 흉내 로그인 버튼. 구글 버튼 모양이지만 실제 구글 계정에 연결되지 않는다(docs/DECISIONS.md).
 import { LoaderCircle } from "lucide-react";
 
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 function GoogleMark({ className }: { className?: string }) {
@@ -31,6 +32,7 @@ export function GoogleButton({
   className,
   ...props
 }: React.ComponentProps<"button"> & { loading?: boolean }) {
+  const { t } = useT();
   return (
     <button
       type="submit"
@@ -46,7 +48,7 @@ export function GoogleButton({
       ) : (
         <GoogleMark className="size-5" />
       )}
-      Google로 계속하기
+      {t("Google로 계속하기")}
     </button>
   );
 }

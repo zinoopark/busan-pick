@@ -13,6 +13,7 @@ import { floorUsdc, formatInt, formatKRW, formatUSDC, formatUsdcNumber } from "~
 import { BottomCTA, Page, Reveal } from "~/components/page";
 import { Segmented } from "~/components/segmented";
 import { TxLink, TxPending } from "~/components/tx";
+import { useT } from "~/lib/i18n";
 
 import type { Route } from "./+types/_app.wallet.exchange";
 
@@ -48,6 +49,7 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher<typeof action>();
   const busy = fetcher.state !== "idle";
   const result = busy ? undefined : fetcher.data;
+  const { t } = useT();
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) setRaw("");
@@ -65,14 +67,14 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
       ? [
           { label: "+10", value: (n) => n + 10 },
           { label: "+100", value: (n) => n + 100 },
-          { label: "절반", value: floorUsdc(balance / 2) },
-          { label: "전액", value: balance },
+          { label: t("절반"), value: floorUsdc(balance / 2) },
+          { label: t("전액"), value: balance },
         ]
       : [
-          { label: "+1만", value: (n) => n + 10_000 },
-          { label: "+10만", value: (n) => n + 100_000 },
-          { label: "절반", value: Math.floor(balance / 2) },
-          { label: "전액", value: balance },
+          { label: t("+1만"), value: (n) => n + 10_000 },
+          { label: t("+10만"), value: (n) => n + 100_000 },
+          { label: t("절반"), value: Math.floor(balance / 2) },
+          { label: t("전액"), value: balance },
         ];
 
   const switchTo = (next: Currency) => {
@@ -82,10 +84,10 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
 
   return (
     <>
-      <AppBar title="환전" back="/wallet" />
+      <AppBar title={t("환전")} back="/wallet" />
       <Page className="gap-6">
         <Segmented
-          label="환전 방향"
+          label={t("환전 방향")}
           value={from}
           onChange={switchTo}
           options={[
@@ -95,58 +97,58 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
         />
 
         <AmountInput
-          label="바꿀 금액"
+          label={t("바꿀 금액")}
           unit={from}
           value={raw}
           onChange={setRaw}
           max={balance}
           chips={chips}
-          error={over ? `가진 ${from}보다 많아요` : undefined}
-          helper={`내 ${from} ${from === "USDC" ? formatUSDC(wallet.usdc) : formatKRW(wallet.krw)}`}
+          error={over ? t("가진 {cur}보다 많아요", { cur: from }) : undefined}
+          helper={t("내 {cur} {amount}", { cur: from, amount: from === "USDC" ? formatUSDC(wallet.usdc) : formatKRW(wallet.krw) })}
         />
 
         <div className="flex flex-col gap-2 rounded-xl bg-surface p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[14px] font-medium text-muted-foreground">받을 금액</span>
+            <span className="text-[14px] font-medium text-muted-foreground">{t("받을 금액")}</span>
             <button
               type="button"
               onClick={() => switchTo(to)}
               className="inline-flex h-8 items-center gap-1 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground ring-1 ring-border transition-transform active:scale-95"
             >
               <ArrowDownUp aria-hidden className="size-3.5" />
-              방향 바꾸기
+              {t("방향 바꾸기")}
             </button>
           </div>
           <span className="num text-[26px] font-bold tracking-tight">
             {to === "KRW" ? formatInt(preview) : formatUsdcNumber(preview)}
             <span className="ml-1 text-[18px] font-semibold text-foreground/70">
-              {to === "KRW" ? "원" : "USDC"}
+              {to === "KRW" ? t("원").trim() : "USDC"}
             </span>
           </span>
         </div>
 
         <dl className="flex flex-col gap-2 text-[14px]">
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">환율</dt>
+            <dt className="text-muted-foreground">{t("환율")}</dt>
             <dd className="num font-semibold">1 USDC = {formatKRW(wallet.rate)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">수수료</dt>
-            <dd className="font-semibold">없음</dd>
+            <dt className="text-muted-foreground">{t("수수료")}</dt>
+            <dd className="font-semibold">{t("없음")}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">내 USDC</dt>
+            <dt className="text-muted-foreground">{t("내 USDC")}</dt>
             <dd className="num font-semibold">{formatUSDC(wallet.usdc)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">내 KRW</dt>
+            <dt className="text-muted-foreground">{t("내 KRW")}</dt>
             <dd className="num font-semibold">{formatKRW(wallet.krw)}</dd>
           </div>
         </dl>
 
         {busy && (
           <Reveal>
-            <TxPending variant="card" label="환전을 기록하는 중이에요" />
+            <TxPending variant="card" label={t("환전을 기록하는 중이에요")} />
           </Reveal>
         )}
         {result && result.ok && (
@@ -155,17 +157,21 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
               <CircleCheck aria-hidden className="size-5 shrink-0 text-brand" />
               {result.from === "USDC" ? (
                 <span>
-                  <CountUp value={result.received} from={0} format={formatKRW} />을 받았어요
+                  {t("{amount}을 받았어요").split("{amount}")[0]}
+                  <CountUp value={result.received} from={0} format={formatKRW} />
+                  {t("{amount}을 받았어요").split("{amount}")[1]}
                 </span>
               ) : (
                 <span>
-                  <CountUp value={result.received} from={0} format={formatUSDC} />를 받았어요
+                  {t("{amount}를 받았어요").split("{amount}")[0]}
+                  <CountUp value={result.received} from={0} format={formatUSDC} />
+                  {t("{amount}를 받았어요").split("{amount}")[1]}
                 </span>
               )}
             </p>
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] text-muted-foreground">
-                지금 {result.from === "USDC" ? "KRW" : "USDC"}{" "}
+                {t("지금 {cur}", { cur: result.from === "USDC" ? "KRW" : "USDC" })}{" "}
                 {result.from === "USDC" ? (
                   <CountUp
                     value={wallet.krw}
@@ -190,7 +196,7 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
         )}
         {result && !result.ok && (
           <p role="alert" className="text-[13px] font-medium text-destructive">
-            {result.error}
+            {t(result.error)}
           </p>
         )}
 
@@ -202,9 +208,9 @@ export default function Exchange({ loaderData }: Route.ComponentProps) {
               type="submit"
               disabled={amount <= 0 || over}
               loading={busy}
-              loadingText="환전하는 중이에요"
+              loadingText={t("환전하는 중이에요")}
             >
-              환전하기
+              {t("환전하기")}
             </CTAButton>
           </fetcher.Form>
         </BottomCTA>

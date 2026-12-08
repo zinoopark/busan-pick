@@ -1,0 +1,12 @@
+allowBuilds:
+  esbuild: true
+  bigint-buffer: false
+  bufferutil: false
+  utf-8-validate: false
+
+overrides:
+  rpc-websockets>uuid: 11.1.1
+
+# 2026-12-07에 잠금 파일에 들어간 것(배포본이 이미 쓰고 있다). 새 설치의 공개 대기 기간에서만 뺀다
+minimumReleaseAgeExclude:
+  - "@noble/hashes@1.8.2"

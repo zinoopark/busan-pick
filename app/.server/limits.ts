@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { and, count, eq, gt } from "drizzle-orm";
 
-export type LimitKind = "signup" | "reset" | "advance" | "topup";
+export type LimitKind = "signup" | "reset" | "advance" | "topup" | "ai";
 
 export type LimitRule = {
   windowMin: number;
@@ -22,6 +22,8 @@ export const RULES: Record<LimitKind, LimitRule> = {
   reset: { windowMin: 60, perIp: 60, perViewer: 12 },
   advance: { windowMin: 60, perIp: 120, perViewer: 48, global: 600, minOpsSol: 1 },
   topup: { windowMin: 60, perIp: 60, perViewer: 12, global: 300, minOpsSol: 1 },
+  // AI 모드 한 번의 대화(OpenAI 호출 비용)
+  ai: { windowMin: 60, perIp: 300, perViewer: 80, global: 2000 },
 };
 
 const MESSAGES = {

@@ -2,6 +2,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useId } from "react";
 
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 import { floorUsdc, type AmountUnit } from "./format";
@@ -79,6 +80,7 @@ export function AmountInput({
   const inputId = id ?? autoId;
   const current = Number(value) || 0;
   const text = displayOf(value);
+  const { t } = useT();
 
   const clamp = (n: number) => {
     let v = Math.max(min, n);
@@ -102,7 +104,7 @@ export function AmountInput({
         )}
       >
         {stepper && (
-          <StepButton label="하나 빼기" disabled={disabled || current <= min} onClick={() => set(current - 1)}>
+          <StepButton label={t("하나 빼기")} disabled={disabled || current <= min} onClick={() => set(current - 1)}>
             <Minus className="size-5" />
           </StepButton>
         )}
@@ -124,10 +126,10 @@ export function AmountInput({
             stepper && "text-center",
           )}
         />
-        <span className="shrink-0 text-[22px] font-semibold text-foreground/70">{UNIT_LABEL[unit]}</span>
+        <span className="shrink-0 text-[22px] font-semibold text-foreground/70">{t(UNIT_LABEL[unit]).trim()}</span>
         {stepper && (
           <StepButton
-            label="하나 더하기"
+            label={t("하나 더하기")}
             disabled={disabled || (max !== undefined && current >= max)}
             onClick={() => set(current + 1)}
           >
@@ -154,7 +156,7 @@ export function AmountInput({
               onClick={() => set(typeof chip.value === "function" ? chip.value(current) : chip.value)}
               className="h-8 rounded-full bg-surface px-3.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted active:scale-[0.97] disabled:opacity-50"
             >
-              {chip.label}
+              {t(chip.label)}
             </button>
           ))}
         </div>

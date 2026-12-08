@@ -2,6 +2,7 @@
 import { BadgeCheck, Bell, ChevronRight, Coins, Gift, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 
+import { useT } from "~/lib/i18n";
 import type { Notice } from "~/lib/types";
 import { cn } from "~/lib/utils";
 
@@ -14,6 +15,7 @@ const ICON: Record<Notice["kind"], LucideIcon> = {
 
 export function NoticeBand({ notice, className }: { notice: Notice; className?: string }) {
   const Icon = ICON[notice.kind];
+  const { t } = useT();
   const body = (
     <div
       className={cn(
@@ -31,23 +33,23 @@ export function NoticeBand({ notice, className }: { notice: Notice; className?: 
         <Icon aria-hidden className="size-4" strokeWidth={2.4} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] leading-snug font-bold">{notice.title}</p>
-        <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{notice.body}</p>
+        <p className="text-[14px] leading-snug font-bold">{t(notice.title)}</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{t(notice.body)}</p>
       </div>
       {notice.href && (
         <span className="mt-1 inline-flex shrink-0 items-center text-[13px] font-semibold text-brand-strong">
-          보기
+          {t("보기")}
           <ChevronRight aria-hidden className="size-4" />
         </span>
       )}
     </div>
   );
   return notice.href ? (
-    <Link to={notice.href} aria-label={`알림: ${notice.title}`} className="block rounded-xl transition-opacity active:opacity-80">
+    <Link to={notice.href} aria-label={t("알림: {title}", { title: t(notice.title) })} className="block rounded-xl transition-opacity active:opacity-80">
       {body}
     </Link>
   ) : (
-    <div role="status" aria-label="알림">
+    <div role="status" aria-label={t("알림")}>
       {body}
     </div>
   );

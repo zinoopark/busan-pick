@@ -12,6 +12,7 @@ import {
 import { Link } from "react-router";
 
 import type { PlaceSummary } from "~/lib/types";
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 import { formatInt, formatKRW } from "./format";
@@ -57,6 +58,7 @@ export function PlaceRow({
   rank?: number;
   className?: string;
 }) {
+  const { t } = useT();
   return (
     <Link
       to={`/places/${place.id}`}
@@ -77,14 +79,14 @@ export function PlaceRow({
       )}
       <PlaceThumb category={place.category} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-semibold">{place.name}</p>
+        <p className="truncate text-[15px] font-semibold">{t(place.name)}</p>
         <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] text-muted-foreground">
-          <span>{place.category}</span>
+          <span>{t(place.category)}</span>
           <span aria-hidden>·</span>
-          <span>{districtOf(place.address)}</span>
+          <span>{t(districtOf(place.address))}</span>
           <span aria-hidden>·</span>
           <Heart
-            aria-label="좋아요"
+            aria-label={t("좋아요")}
             className={cn("size-3", place.liked ? "fill-brand text-brand" : "fill-current")}
           />
           <span className="num">{formatInt(place.likes)}</span>

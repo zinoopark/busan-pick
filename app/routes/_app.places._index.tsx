@@ -7,6 +7,7 @@ import { requireViewer } from "~/.server/viewer";
 import { AppBar } from "~/components/app-bar";
 import { EmptyState, Page, Section } from "~/components/page";
 import { PlaceRow } from "~/components/place-row";
+import { useT } from "~/lib/i18n";
 
 import type { Route } from "./+types/_app.places._index";
 
@@ -23,6 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export default function Places({ loaderData }: Route.ComponentProps) {
   const { q, places } = loaderData;
+  const { t } = useT();
   const submit = useSubmit();
   const navigation = useNavigation();
   const formRef = useRef<HTMLFormElement>(null);
@@ -42,7 +44,7 @@ export default function Places({ loaderData }: Route.ComponentProps) {
 
   return (
     <>
-      <AppBar title="맛집" large />
+      <AppBar title={t("맛집")} large />
       <Page className="gap-5">
         <Form ref={formRef} method="get" role="search" className="relative">
           <Search
@@ -54,8 +56,8 @@ export default function Places({ loaderData }: Route.ComponentProps) {
             type="search"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="부산 맛집 검색 (예: 이재모피자, 돼지국밥)"
-            aria-label="부산 맛집 검색"
+            placeholder={t("부산 맛집 검색 (예: 이재모피자, 돼지국밥)")}
+            aria-label={t("부산 맛집 검색")}
             enterKeyHint="search"
             autoComplete="off"
             className="h-12 w-full rounded-xl bg-surface pr-11 pl-11 text-[16px] outline-none placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-brand/40 [&::-webkit-search-cancel-button]:appearance-none"
@@ -63,7 +65,7 @@ export default function Places({ loaderData }: Route.ComponentProps) {
           {text && (
             <button
               type="button"
-              aria-label="검색어 지우기"
+              aria-label={t("검색어 지우기")}
               onClick={() => {
                 setText("");
                 submit({}, { replace: true, preventScrollReset: true });
@@ -77,15 +79,15 @@ export default function Places({ loaderData }: Route.ComponentProps) {
 
         {q ? (
           <Section
-            title={`‘${q}’ 검색 결과`}
-            action={<span className="num text-[13px] text-muted-foreground">{places.length}곳</span>}
+            title={t("‘{q}’ 검색 결과", { q })}
+            action={<span className="num text-[13px] text-muted-foreground">{t("{n}곳", { n: places.length })}</span>}
             className={searching ? "opacity-60 transition-opacity" : undefined}
           >
             {places.length === 0 ? (
               <EmptyState
                 icon={SearchX}
-                title="검색 결과가 없어요"
-                description="가게 이름이나 메뉴로 다시 찾아보세요."
+                title={t("검색 결과가 없어요")}
+                description={t("가게 이름이나 메뉴로 다시 찾아보세요.")}
               />
             ) : (
               <ul className="stagger">
@@ -99,12 +101,12 @@ export default function Places({ loaderData }: Route.ComponentProps) {
           </Section>
         ) : (
           <Section
-            title="좋아요 많은 순"
-            action={<span className="text-[13px] font-medium text-muted-foreground">부산</span>}
+            title={t("좋아요 많은 순")}
+            action={<span className="text-[13px] font-medium text-muted-foreground">{t("부산")}</span>}
             className={searching ? "opacity-60 transition-opacity" : undefined}
           >
             <p className="-mt-1 text-[13px] text-muted-foreground">
-              관광객과 DB증권이 같은 목록을 봐요. 좋아요가 많이 모인 가게에 DB증권이 ITO를 제안해요.
+              {t("관광객과 DB증권이 같은 목록을 봐요. 좋아요가 많이 모인 가게에 DB증권이 ITO를 제안해요.")}
             </p>
             <ol className="stagger">
               {places.map((p, i) => (

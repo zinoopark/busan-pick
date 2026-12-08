@@ -9,6 +9,7 @@ import { AppBar } from "~/components/app-bar";
 import { CTAButton } from "~/components/buttons";
 import { DemoBanner } from "~/components/demo-banner";
 import { PhoneFrame } from "~/components/phone-frame";
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 import type { Route } from "./+types/verify";
@@ -44,6 +45,7 @@ export default function Verify() {
   const [phase, setPhase] = useState<Phase>("idle");
   const navigation = useNavigation();
   const submitting = navigation.state !== "idle";
+  const { t } = useT();
 
   useEffect(() => {
     if (phase !== "checking") return;
@@ -54,12 +56,12 @@ export default function Verify() {
   return (
     <PhoneFrame>
       <DemoBanner />
-      <AppBar title="본인확인" />
+      <AppBar title={t("본인확인")} />
       <main className="flex flex-1 flex-col px-5 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <SignupSteps current={1} />
-        <h2 className="mt-7 text-[22px] font-bold tracking-tight">여권 사진을 올려 주세요</h2>
+        <h2 className="mt-7 text-[22px] font-bold tracking-tight">{t("여권 사진을 올려 주세요")}</h2>
         <p className="mt-2 text-[15px] text-muted-foreground">
-          청약과 마켓 거래를 하려면 본인확인이 필요해요.
+          {t("청약과 마켓 거래를 하려면 본인확인이 필요해요.")}
         </p>
 
         <PassportCard phase={phase} className="mt-6" />
@@ -68,28 +70,28 @@ export default function Verify() {
           {phase === "idle" && (
             <CTAButton tone="neutral" size="md" onClick={() => setPhase("checking")}>
               <ImageUp aria-hidden className="size-5" />
-              사진 올리기
+              {t("사진 올리기")}
             </CTAButton>
           )}
           {phase === "checking" && (
             <div role="status" className="flex h-12 items-center justify-center gap-2 text-[15px] font-semibold text-muted-foreground">
               <LoaderCircle aria-hidden className="size-5 animate-spin text-brand" />
-              여권을 확인하는 중이에요
+              {t("여권을 확인하는 중이에요")}
             </div>
           )}
           {phase === "done" && (
             <div role="status" className="flex items-center gap-3 rounded-xl bg-brand-soft px-4 py-3.5">
               <CircleCheck aria-hidden className="size-6 shrink-0 text-brand" />
               <div>
-                <p className="text-[15px] font-bold">확인 완료</p>
-                <p className="text-[13px] text-muted-foreground">이제 지갑을 쓸 수 있어요</p>
+                <p className="text-[15px] font-bold">{t("확인 완료")}</p>
+                <p className="text-[13px] text-muted-foreground">{t("이제 지갑을 쓸 수 있어요")}</p>
               </div>
             </div>
           )}
         </div>
 
         <p className="mt-3 text-[12px] text-muted-foreground">
-          시연용 본인확인이라 사진은 실제로 올라가지 않아요.
+          {t("시연용 본인확인이라 사진은 실제로 올라가지 않아요.")}
         </p>
 
         <Form method="post" className="mt-auto pt-8">
@@ -97,9 +99,9 @@ export default function Verify() {
             type="submit"
             disabled={phase !== "done"}
             loading={submitting}
-            loadingText="지갑을 만드는 중이에요"
+            loadingText={t("지갑을 만드는 중이에요")}
           >
-            시작하기
+            {t("시작하기")}
           </CTAButton>
         </Form>
       </main>
@@ -110,6 +112,7 @@ export default function Verify() {
 const SIGNUP_STEPS = ["구글 로그인", "본인확인", "지갑 만들기"];
 
 function SignupSteps({ current }: { current: number }) {
+  const { t } = useT();
   return (
     <ol className="flex items-center gap-2 pt-2 text-[13px] font-semibold">
       {SIGNUP_STEPS.map((step, i) => (
@@ -122,9 +125,9 @@ function SignupSteps({ current }: { current: number }) {
               i > current && "bg-muted text-muted-foreground",
             )}
           >
-            {i < current ? <Check aria-label="끝남" className="size-3" strokeWidth={3} /> : i + 1}
+            {i < current ? <Check aria-label={t("끝남")} className="size-3" strokeWidth={3} /> : i + 1}
           </span>
-          <span className={i === current ? "text-foreground" : "text-muted-foreground"}>{step}</span>
+          <span className={i === current ? "text-foreground" : "text-muted-foreground"}>{t(step)}</span>
           {i < SIGNUP_STEPS.length - 1 && <span aria-hidden className="h-px w-3 bg-border" />}
         </li>
       ))}
@@ -133,6 +136,7 @@ function SignupSteps({ current }: { current: number }) {
 }
 
 function PassportCard({ phase, className }: { phase: Phase; className?: string }) {
+  const { t } = useT();
   if (phase === "idle") {
     return (
       <div
@@ -142,7 +146,7 @@ function PassportCard({ phase, className }: { phase: Phase; className?: string }
         )}
       >
         <ImageUp aria-hidden className="size-8" />
-        <span className="text-[14px] font-medium">여권 사진</span>
+        <span className="text-[14px] font-medium">{t("여권 사진")}</span>
       </div>
     );
   }
@@ -152,7 +156,7 @@ function PassportCard({ phase, className }: { phase: Phase; className?: string }
         "relative flex aspect-[1.42] flex-col overflow-hidden rounded-xl bg-surface p-4 ring-1 ring-border",
         className,
       )}
-      aria-label="시연용 여권 예시"
+      aria-label={t("시연용 여권 예시")}
     >
       <div className="flex items-center justify-between text-[11px] font-bold tracking-[0.18em] text-muted-foreground">
         <span>PASSPORT</span>
@@ -163,10 +167,10 @@ function PassportCard({ phase, className }: { phase: Phase; className?: string }
           <UserRound aria-hidden className="size-14" strokeWidth={1.3} />
         </div>
         <div className="flex flex-1 flex-col gap-2 pt-1">
-          {["TRAVELER", "BUSAN PICK", "SAMPLE 0000000"].map((t) => (
-            <div key={t}>
+          {["TRAVELER", "BUSAN PICK", "SAMPLE 0000000"].map((line) => (
+            <div key={line}>
               <div className="h-1.5 w-10 rounded-full bg-muted" />
-              <p className="mt-1 text-[12px] font-bold tracking-wide text-foreground/70">{t}</p>
+              <p className="mt-1 text-[12px] font-bold tracking-wide text-foreground/70">{line}</p>
             </div>
           ))}
         </div>
@@ -177,7 +181,7 @@ function PassportCard({ phase, className }: { phase: Phase; className?: string }
       {phase === "checking" && <span aria-hidden className="absolute inset-0 animate-pulse bg-brand/10" />}
       {phase === "done" && (
         <span className="absolute right-3 bottom-3 flex size-9 items-center justify-center rounded-full bg-brand text-brand-foreground animate-in zoom-in-50">
-          <Check aria-label="확인 완료" className="size-5" strokeWidth={3} />
+          <Check aria-label={t("확인 완료")} className="size-5" strokeWidth={3} />
         </span>
       )}
     </div>

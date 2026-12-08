@@ -2,6 +2,7 @@
 import { Link } from "react-router";
 
 import type { MarketItem } from "~/lib/types";
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 import { formatKRW, formatQty } from "./format";
@@ -32,6 +33,8 @@ export function TokenAvatar({
 }
 
 export function TokenRow({ item, className }: { item: MarketItem; className?: string }) {
+  const { t } = useT();
+  const [holdPre, holdPost = ""] = t("보유 {qty}").split("{qty}");
   return (
     <Link
       to={`/invest/market/${item.id}`}
@@ -43,14 +46,17 @@ export function TokenRow({ item, className }: { item: MarketItem; className?: st
       <TokenAvatar symbol={item.symbol} kind={item.kind} />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[15px] font-semibold">
-          <span className="truncate">{item.name}</span>
-          {item.kind === "bundle" && <Tag>묶음</Tag>}
+          <span className="truncate">{t(item.name)}</span>
+          {item.kind === "bundle" && <Tag>{t("묶음")}</Tag>}
         </p>
         <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-          {item.kind === "bundle" ? "기준가" : "공모가"} <span className="num">{formatKRW(item.basePrice)}</span>
+          {t(item.kind === "bundle" ? "기준가" : "공모가")} <span className="num">{formatKRW(item.basePrice)}</span>
           {item.holding > 0 && (
             <>
-              {" · "}보유 <span className="num">{formatQty(item.holding)}</span>
+              {" · "}
+              {holdPre}
+              <span className="num">{formatQty(item.holding)}</span>
+              {holdPost}
             </>
           )}
         </p>

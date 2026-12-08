@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useRevalidator } from "react-router";
 import { toast } from "sonner";
 
+import { useT } from "~/lib/i18n";
 import type { DemoProgress, DemoState } from "~/lib/types";
 import { cn } from "~/lib/utils";
 
@@ -18,6 +19,7 @@ export const DEMO_API = "/api/demo";
 
 /** 점선 "시연용" 꼬리표 */
 export function DemoTag({ className }: { className?: string }) {
+  const { t } = useT();
   return (
     <span
       className={cn(
@@ -25,7 +27,7 @@ export function DemoTag({ className }: { className?: string }) {
         className,
       )}
     >
-      시연용
+      {t("시연용")}
     </span>
   );
 }
@@ -105,6 +107,7 @@ export function DemoProvider({ state, children }: { state: DemoState; children: 
   const location = useLocation();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
+  const { t } = useT();
   const openRef = useRef(open);
   openRef.current = open;
 
@@ -143,9 +146,9 @@ export function DemoProvider({ state, children }: { state: DemoState; children: 
     });
     if ("error" in result) {
       setError(result.error);
-      toast.error(result.error);
+      toast.error(t(result.error));
     } else if (!openRef.current) {
-      toast.success(`시연 단계: ${result.title}`);
+      toast.success(t("시연 단계: {title}", { title: t(result.title) }));
     }
     revalidator.revalidate();
     setBusy(null);
@@ -162,13 +165,13 @@ export function DemoProvider({ state, children }: { state: DemoState; children: 
     setBusy(null);
     if ("error" in result) {
       setError(result.error);
-      toast.error(result.error);
+      toast.error(t(result.error));
       return;
     }
     setOpen(false);
     navigate("/wallet");
     revalidator.revalidate();
-    toast.success("처음으로 돌아왔어요. 새 지갑으로 시작해요.");
+    toast.success(t("처음으로 돌아왔어요. 새 지갑으로 시작해요."));
   };
 
   // 내 요청이 없어도 서버가 돌고 있으면 버튼을 막는다
@@ -181,7 +184,7 @@ export function DemoProvider({ state, children }: { state: DemoState; children: 
   return (
     <DemoContext.Provider value={{ state: shown, busy: effectiveBusy, open: () => setOpen(true) }}>
       {children}
-      <BottomSheet open={open} onOpenChange={setOpen} title="시연 조작" titleAside={<DemoTag />}>
+      <BottomSheet open={open} onOpenChange={setOpen} title={t("시연 조작")} titleAside={<DemoTag />}>
         <DemoSheetContent
           state={shown}
           busy={effectiveBusy}
@@ -213,11 +216,12 @@ export function DemoButtonView({
   onClick?: () => void;
   className?: string;
 }) {
+  const { t } = useT();
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`시연 조작 열기, 4단계 가운데 ${step}단계`}
+      aria-label={t("시연 조작 열기, 4단계 가운데 {step}단계", { step })}
       className={cn(
         "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-muted-foreground/55 bg-background px-3 text-[13px] font-bold text-foreground transition-transform active:scale-95",
         className,
@@ -228,7 +232,7 @@ export function DemoButtonView({
       ) : (
         <FlaskConical aria-hidden className="size-3.5" />
       )}
-      시연
+      {t("시연")}
       <span className="num text-[11px] font-semibold text-muted-foreground">{step}/4</span>
     </button>
   );
@@ -250,6 +254,7 @@ export function DemoSheetContent({
   onReset?: () => void;
   onNavigate?: () => void;
 }) {
+  const { t } = useT();
   const [confirming, setConfirming] = useState(false);
   useEffect(() => {
     if (!confirming) return;
@@ -270,12 +275,12 @@ export function DemoSheetContent({
           <p className="flex items-center gap-2 text-[15px] font-bold">
             <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-brand" />
             <span key={running.label} className="animate-fade">
-              {running.label}
+              {t(running.label)}
             </span>
           </p>
           <ProgressBar
             value={(running.done / Math.max(1, running.total)) * 100}
-            label="거래를 보내는 중"
+            label={t("거래를 보내는 중")}
             detail={`${running.done} / ${running.total}`}
           />
         </div>
@@ -283,18 +288,18 @@ export function DemoSheetContent({
         <div key="finished" className="flex animate-rise flex-col gap-1.5 rounded-xl bg-brand-soft p-4">
           <p className="flex items-center gap-2 text-[16px] font-bold text-brand-strong">
             <PartyPopper aria-hidden className="size-5" />
-            시연이 끝났어요
+            {t("시연이 끝났어요")}
           </p>
-          <p className="text-[14px] leading-relaxed text-foreground/80">{state.hint}</p>
+          <p className="text-[14px] leading-relaxed text-foreground/80">{t(state.hint)}</p>
           <p className="text-[13px] text-muted-foreground">
-            [처음으로]를 누르면 새 지갑으로 처음부터 다시 해 볼 수 있어요.
+            {t("[처음으로]를 누르면 새 지갑으로 처음부터 다시 해 볼 수 있어요.")}
           </p>
         </div>
       ) : (
         <div key={`step-${state.step}`} className="flex animate-rise flex-col gap-1.5 rounded-xl bg-surface p-4">
-          <p className="text-[13px] font-semibold text-brand">지금 단계</p>
-          <p className="text-[16px] font-bold">{state.title}</p>
-          <p className="text-[14px] leading-relaxed text-foreground/80">{state.hint}</p>
+          <p className="text-[13px] font-semibold text-brand">{t("지금 단계")}</p>
+          <p className="text-[16px] font-bold">{t(state.title)}</p>
+          <p className="text-[14px] leading-relaxed text-foreground/80">{t(state.hint)}</p>
         </div>
       )}
 
@@ -304,7 +309,7 @@ export function DemoSheetContent({
           onClick={onNavigate}
           className="-mt-1 inline-flex items-center gap-0.5 self-start text-[14px] font-semibold text-brand-strong underline-offset-4 hover:underline"
         >
-          {link.label}
+          {t(link.label)}
           <ChevronRight aria-hidden className="size-4" />
         </Link>
       )}
@@ -312,7 +317,7 @@ export function DemoSheetContent({
       {!running && state.lastTxs.length > 0 && (
         <div className="flex flex-col gap-1">
           <p className="text-[13px] font-semibold text-muted-foreground">
-            직전 단계의 온체인 거래 {state.lastTxs.length}건
+            {t("직전 단계의 온체인 거래 {n}건", { n: state.lastTxs.length })}
           </p>
           <TxList txs={state.lastTxs} limit={3} />
         </div>
@@ -320,14 +325,14 @@ export function DemoSheetContent({
 
       {!state.finished && state.next && (
         <div key={`next-${state.step}`} className="flex animate-fade flex-col gap-1">
-          <p className="text-[14px] font-bold">다음 단계로 가면</p>
-          <p className="text-[14px] leading-relaxed text-muted-foreground">{state.next}</p>
+          <p className="text-[14px] font-bold">{t("다음 단계로 가면")}</p>
+          <p className="text-[14px] leading-relaxed text-muted-foreground">{t(state.next)}</p>
         </div>
       )}
 
       {error && (
         <p role="alert" className="text-[13px] font-medium text-destructive">
-          {error} 다시 누르면 멈춘 곳부터 이어서 돌아요.
+          {t(error)} {t("다시 누르면 멈춘 곳부터 이어서 돌아요.")}
         </p>
       )}
 
@@ -337,17 +342,17 @@ export function DemoSheetContent({
           <CTAButton
             onClick={onAdvance}
             loading={busy === "advance"}
-            loadingText="다음 단계로 넘어가는 중"
+            loadingText={t("다음 단계로 넘어가는 중")}
             disabled={busy !== null}
           >
-            다음 단계로
+            {t("다음 단계로")}
           </CTAButton>
         )}
         <CTAButton
           tone={confirming ? "danger" : state.finished ? "primary" : "neutral"}
           size={state.finished ? "lg" : "md"}
           loading={busy === "reset"}
-          loadingText="새 지갑을 만드는 중"
+          loadingText={t("새 지갑을 만드는 중")}
           disabled={busy !== null}
           onClick={() => {
             if (confirming) {
@@ -359,10 +364,10 @@ export function DemoSheetContent({
           }}
         >
           <RotateCcw aria-hidden className="size-4" />
-          {confirming ? "한 번 더 누르면 처음으로 돌아가요" : "처음으로"}
+          {t(confirming ? "한 번 더 누르면 처음으로 돌아가요" : "처음으로")}
         </CTAButton>
         <p className="text-center text-[12px] leading-relaxed text-muted-foreground">
-          처음으로: 지갑을 새로 만들고 이재모피자를 “좋아요 모으는 중”으로 되돌려요. 로그인과 본인확인은 그대로예요.
+          {t("처음으로: 지갑을 새로 만들고 이재모피자를 “좋아요 모으는 중”으로 되돌려요. 로그인과 본인확인은 그대로예요.")}
         </p>
       </div>
     </div>
@@ -371,6 +376,8 @@ export function DemoSheetContent({
 
 function StepDots({ step }: { step: number }) {
   // 시트가 열린 채로 단계가 넘어가면 새로 찬 점만 튕긴다(처음 열 때는 가만히)
+  const { t } = useT();
+  const [stepPre, stepPost = ""] = t("[다음 단계로] 4번 가운데 {n}번 누름").split("{n}");
   const shown = useRef(step);
   const grew = step > shown.current ? shown.current : step;
   useEffect(() => {
@@ -391,7 +398,9 @@ function StepDots({ step }: { step: number }) {
         ))}
       </div>
       <span className="text-[13px] text-muted-foreground">
-        [다음 단계로] 4번 가운데 <span className="num font-semibold text-foreground">{step}</span>번 누름
+        {stepPre}
+        <span className="num font-semibold text-foreground">{step}</span>
+        {stepPost}
       </span>
     </div>
   );

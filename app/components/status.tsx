@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 
 import { Progress } from "~/components/ui/progress";
 import type { ItoStage, ItoStatus, LiquidityMethod, MySubscription } from "~/lib/types";
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 /** 상장 뒤 유동성 공급 방식(PRD 7.6) */
@@ -25,6 +26,7 @@ export const STAGE_LABEL: Record<ItoStage, string> = {
 
 /** 가게의 ITO 단계(PRD 5.3). stage가 null이면 아무것도 그리지 않는다. */
 export function StageChip({ stage, className }: { stage: ItoStage | null; className?: string }) {
+  const { t } = useT();
   if (!stage) return null;
   return (
     <span
@@ -36,7 +38,7 @@ export function StageChip({ stage, className }: { stage: ItoStage | null; classN
         className,
       )}
     >
-      {STAGE_LABEL[stage]}
+      {t(STAGE_LABEL[stage])}
     </span>
   );
 }
@@ -50,6 +52,7 @@ export const ITO_STATUS_LABEL: Record<ItoStatus, string> = {
 };
 
 export function ItoStatusChip({ status, className }: { status: ItoStatus; className?: string }) {
+  const { t } = useT();
   return (
     <span
       className={cn(
@@ -62,7 +65,7 @@ export function ItoStatusChip({ status, className }: { status: ItoStatus; classN
         className,
       )}
     >
-      {ITO_STATUS_LABEL[status]}
+      {t(ITO_STATUS_LABEL[status])}
     </span>
   );
 }
@@ -103,9 +106,10 @@ export function ProgressBar({
   className?: string;
 }) {
   const pct = Math.max(0, Math.min(100, value));
+  const { t } = useT();
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <Progress value={pct} aria-label="진행률" className="bp-progress h-2 bg-muted" />
+      <Progress value={pct} aria-label={t("진행률")} className="bp-progress h-2 bg-muted" />
       {(label || detail) && (
         <div className="flex items-center justify-between gap-3 text-[13px]">
           <span className="text-muted-foreground">{label}</span>
@@ -126,6 +130,7 @@ export function Steps({
   current: number;
   className?: string;
 }) {
+  const { t } = useT();
   return (
     <ol
       className={cn("grid gap-1.5", className)}
@@ -145,9 +150,9 @@ export function Steps({
             )}
           >
             <span className="num flex h-4 items-center text-[11px] opacity-80">
-              {state === "done" ? <Check aria-label="끝남" className="size-3.5" strokeWidth={3} /> : i + 1}
+              {state === "done" ? <Check aria-label={t("끝남")} className="size-3.5" strokeWidth={3} /> : i + 1}
             </span>
-            {item}
+            {t(item)}
           </li>
         );
       })}

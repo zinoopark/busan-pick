@@ -11,6 +11,7 @@ import { formatKRW, shortAddress } from "~/components/format";
 import { BottomCTA, EmptyState, ErrorText, Page } from "~/components/page";
 import { encodeResult } from "~/components/result-param";
 import { ShortfallExchange } from "~/components/shortfall-exchange";
+import { useT } from "~/lib/i18n";
 
 import type { Route } from "./+types/_app.pay.amount";
 
@@ -52,19 +53,20 @@ export default function PayAmount({ loaderData, actionData }: Route.ComponentPro
   const [raw, setRaw] = useState("");
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting" && navigation.formData?.get("intent") === "pay";
+  const { t } = useT();
 
   if (!target) {
     return (
       <>
-        <AppBar title="결제" back="/pay" />
+        <AppBar title={t("결제")} back="/pay" />
         <Page>
           <EmptyState
             icon={QrIcon}
-            title="모르는 QR이에요"
-            description="부산픽 가게의 결제 QR인지 확인해 주세요."
+            title={t("모르는 QR이에요")}
+            description={t("부산픽 가게의 결제 QR인지 확인해 주세요.")}
             action={
               <CTAButton asChild tone="neutral" size="md">
-                <Link to="/pay">다시 찍기</Link>
+                <Link to="/pay">{t("다시 찍기")}</Link>
               </CTAButton>
             }
           />
@@ -78,32 +80,32 @@ export default function PayAmount({ loaderData, actionData }: Route.ComponentPro
 
   return (
     <>
-      <AppBar title="결제" back="/pay" />
+      <AppBar title={t("결제")} back="/pay" />
       <Page className="gap-6">
         <div className="rounded-xl bg-surface p-4">
-          <p className="text-[13px] font-medium text-muted-foreground">받는 곳</p>
-          <p className="mt-1 text-[20px] font-bold tracking-tight">{target.shopName}</p>
+          <p className="text-[13px] font-medium text-muted-foreground">{t("받는 곳")}</p>
+          <p className="mt-1 text-[20px] font-bold tracking-tight">{t(target.shopName)}</p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            가게 지갑 <span className="font-mono">{shortAddress(target.shopWallet)}</span>
+            {t("가게 지갑")} <span className="font-mono">{shortAddress(target.shopWallet)}</span>
           </p>
         </div>
 
         <AmountInput
-          label="결제 금액"
+          label={t("결제 금액")}
           unit="KRW"
           value={raw}
           onChange={setRaw}
           chips={[
-            { label: "+1만", value: (n) => n + 10_000 },
-            { label: "+5만", value: (n) => n + 50_000 },
-            { label: "+10만", value: (n) => n + 100_000 },
+            { label: t("+1만"), value: (n) => n + 10_000 },
+            { label: t("+5만"), value: (n) => n + 50_000 },
+            { label: t("+10만"), value: (n) => n + 100_000 },
           ]}
-          helper={`내 KRW ${formatKRW(wallet.krw)}`}
+          helper={t("내 {cur} {amount}", { cur: "KRW", amount: formatKRW(wallet.krw) })}
         />
 
         <ShortfallExchange shortfallKrw={shortfall} usdcBalance={wallet.usdc} rate={wallet.rate} />
 
-        {actionData && !actionData.ok && <ErrorText>{actionData.error}</ErrorText>}
+        {actionData && !actionData.ok && <ErrorText>{t(actionData.error)}</ErrorText>}
 
         <BottomCTA>
           <Form method="post">
@@ -114,9 +116,9 @@ export default function PayAmount({ loaderData, actionData }: Route.ComponentPro
               type="submit"
               disabled={amount < 1 || shortfall > 0}
               loading={submitting}
-              loadingText="결제를 기록하는 중이에요"
+              loadingText={t("결제를 기록하는 중이에요")}
             >
-              {amount > 0 ? `${formatKRW(amount)} 결제하기` : "결제하기"}
+              {amount > 0 ? t("{amount} 결제하기", { amount: formatKRW(amount) }) : t("결제하기")}
             </CTAButton>
           </Form>
         </BottomCTA>

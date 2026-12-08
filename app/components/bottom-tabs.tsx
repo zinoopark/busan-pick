@@ -2,6 +2,7 @@
 import { ChartCandlestick, ChartPie, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router";
 
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 type Tab = { to: string; label: string; icon: LucideIcon; match: string[] };
@@ -25,9 +26,10 @@ export function BottomTabs({
 }) {
   const location = useLocation();
   const path = activePath ?? location.pathname;
+  const { t } = useT();
   return (
     <nav
-      aria-label="주요 메뉴"
+      aria-label={t("주요 메뉴")}
       className={cn(
         "z-30 border-t border-border/70 bg-background pb-[env(safe-area-inset-bottom)]",
         sticky && "sticky bottom-0",
@@ -54,7 +56,7 @@ export function BottomTabs({
                   className={cn("size-6", active && "animate-tab-pop")}
                   strokeWidth={active ? 2.3 : 1.8}
                 />
-                {tab.label}
+                {t(tab.label)}
               </Link>
             </li>
           );

@@ -2,6 +2,7 @@
 import { ChevronLeft } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 
+import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 import { DemoButton } from "./demo";
@@ -48,17 +49,18 @@ export function AppBar({
 
 function BackButton({ to }: { to?: string }) {
   const navigate = useNavigate();
+  const { t } = useT();
   const cls =
     "flex size-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-surface active:bg-muted";
   if (to) {
     return (
-      <Link to={to} aria-label="뒤로" className={cls}>
+      <Link to={to} aria-label={t("뒤로")} className={cls}>
         <ChevronLeft className="size-6" />
       </Link>
     );
   }
   return (
-    <button type="button" aria-label="뒤로" className={cls} onClick={() => navigate(-1)}>
+    <button type="button" aria-label={t("뒤로")} className={cls} onClick={() => navigate(-1)}>
       <ChevronLeft className="size-6" />
     </button>
   );

@@ -9,6 +9,7 @@ import { DemoBanner } from "~/components/demo-banner";
 import { GoogleButton } from "~/components/google-button";
 import { AppIcon, Logo } from "~/components/logo";
 import { PhoneFrame } from "~/components/phone-frame";
+import { useT } from "~/lib/i18n";
 
 import type { Route } from "./+types/_index";
 
@@ -49,6 +50,7 @@ export default function Start() {
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const actionData = useActionData<typeof action>();
+  const { t } = useT();
   return (
     <PhoneFrame>
       <DemoBanner />
@@ -59,9 +61,9 @@ export default function Start() {
             <Logo className="text-[40px] leading-none" />
             <p className="mt-2 text-[15px] font-medium text-muted-foreground">Busan Pick</p>
             <p className="mt-5 text-[24px] leading-snug font-bold tracking-tight">
-              부산에서 쓰는 여행 지갑,
+              {t("부산에서 쓰는 여행 지갑,")}
               <br />
-              좋아한 맛집에 투자까지
+              {t("좋아한 맛집에 투자까지")}
             </p>
           </div>
           <ul className="flex flex-col gap-3.5">
@@ -70,7 +72,7 @@ export default function Start() {
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
                   <Icon aria-hidden className="size-[18px]" />
                 </span>
-                {text}
+                {t(text)}
               </li>
             ))}
           </ul>
@@ -79,11 +81,11 @@ export default function Start() {
           <GoogleButton loading={busy} />
           {actionData?.error && (
             <p role="alert" className="text-center text-[13px] text-destructive">
-              {actionData.error}
+              {t(actionData.error)}
             </p>
           )}
           <p className="text-center text-[12px] text-muted-foreground">
-            시연용 로그인: 실제 구글 계정에 연결되지 않습니다
+            {t("시연용 로그인: 실제 구글 계정에 연결되지 않습니다")}
           </p>
         </Form>
       </main>

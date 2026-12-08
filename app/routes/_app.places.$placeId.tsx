@@ -10,6 +10,7 @@ import { formatInt, formatKRW } from "~/components/format";
 import { PriceChange } from "~/components/money";
 import { EmptyState, Page, Section } from "~/components/page";
 import { StageSteps } from "~/components/status";
+import { useT } from "~/lib/i18n";
 import type { ActionResult, PlaceDetail } from "~/lib/types";
 import { cn } from "~/lib/utils";
 
@@ -37,24 +38,25 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 export default function PlacePage({ loaderData }: Route.ComponentProps) {
   const { place } = loaderData;
+  const { t } = useT();
   if (!place) {
     return (
       <>
-        <AppBar title="가게" back="/places" />
+        <AppBar title={t("가게")} back="/places" />
         <Page>
-          <EmptyState icon={Store} title="가게를 찾을 수 없어요" description="목록에서 다시 골라 주세요." />
+          <EmptyState icon={Store} title={t("가게를 찾을 수 없어요")} description={t("목록에서 다시 골라 주세요.")} />
         </Page>
       </>
     );
   }
   return (
     <>
-      <AppBar title={place.name} back="/places" />
+      <AppBar title={t(place.name)} back="/places" />
       <Page className="gap-6">
         <div className="relative overflow-hidden rounded-xl bg-surface">
           <img
             src={place.mapImageUrl}
-            alt={`${place.name} 위치 지도`}
+            alt={t("{name} 위치 지도", { name: t(place.name) })}
             className="aspect-[16/9] w-full object-cover"
             loading="lazy"
           />
@@ -64,17 +66,17 @@ export default function PlacePage({ loaderData }: Route.ComponentProps) {
             rel="noopener noreferrer"
             className="absolute right-3 bottom-3 inline-flex h-8 items-center gap-1 rounded-full bg-background px-3 text-[13px] font-semibold ring-1 ring-border"
           >
-            카카오맵에서 보기
+            {t("카카오맵에서 보기")}
             <ArrowUpRight aria-hidden className="size-3.5" />
           </a>
         </div>
 
         <div>
-          <h2 className="text-[24px] leading-tight font-bold tracking-tight">{place.name}</h2>
+          <h2 className="text-[24px] leading-tight font-bold tracking-tight">{t(place.name)}</h2>
           <p className="mt-1.5 flex items-start gap-1 text-[14px] text-muted-foreground">
             <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>
-              {place.category} · {place.roadAddress ?? place.address}
+              {t(place.category)} · {place.roadAddress ?? place.address}
             </span>
           </p>
         </div>
@@ -83,7 +85,7 @@ export default function PlacePage({ loaderData }: Route.ComponentProps) {
 
         <div className="h-px bg-border/80" />
 
-        <Section title="ITO 단계">
+        <Section title={t("ITO 단계")}>
           <StageSteps stage={place.stage} />
           <StageDetail place={place} />
         </Section>
@@ -93,6 +95,7 @@ export default function PlacePage({ loaderData }: Route.ComponentProps) {
 }
 
 function LikeRow({ place }: { place: PlaceDetail }) {
+  const { t } = useT();
   const fetcher = useFetcher<ActionResult<{ likes: number }>>();
   const pending = fetcher.state !== "idle";
   const liked = place.liked || pending || fetcher.data?.ok === true;
@@ -103,7 +106,7 @@ function LikeRow({ place }: { place: PlaceDetail }) {
       <p className="flex items-center gap-1.5 text-[15px]">
         <Heart aria-hidden className={cn("size-5", liked ? "fill-brand text-brand" : "text-muted-foreground")} />
         <span className="num font-bold">{formatInt(likes)}</span>
-        <span className="text-muted-foreground">명이 좋아해요</span>
+        <span className="text-muted-foreground">{t("명이 좋아해요")}</span>
       </p>
       <fetcher.Form method="post">
         <input type="hidden" name="intent" value="like" />
@@ -116,12 +119,12 @@ function LikeRow({ place }: { place: PlaceDetail }) {
           className="disabled:opacity-100"
         >
           <Heart aria-hidden className={cn("size-4", liked && "fill-current")} />
-          {liked ? "좋아요 누름" : "좋아요"}
+          {liked ? t("좋아요 누름") : t("좋아요")}
         </CTAButton>
       </fetcher.Form>
       {fetcher.data && !fetcher.data.ok && (
         <span role="alert" className="sr-only">
-          {fetcher.data.error}
+          {t(fetcher.data.error)}
         </span>
       )}
     </div>
@@ -129,15 +132,16 @@ function LikeRow({ place }: { place: PlaceDetail }) {
 }
 
 function StageDetail({ place }: { place: PlaceDetail }) {
+  const { t } = useT();
   if (place.stage === "subscribing" && place.itoId) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl bg-brand-soft px-4 py-3.5">
         <div>
-          <p className="text-[15px] font-bold">청약 중이에요</p>
-          <p className="text-[13px] text-muted-foreground">공고에서 조건과 진행률을 볼 수 있어요</p>
+          <p className="text-[15px] font-bold">{t("청약 중이에요")}</p>
+          <p className="text-[13px] text-muted-foreground">{t("공고에서 조건과 진행률을 볼 수 있어요")}</p>
         </div>
         <CTAButton asChild size="sm">
-          <Link to={`/invest/ito/${place.itoId}`}>ITO 공고</Link>
+          <Link to={`/invest/ito/${place.itoId}`}>{t("ITO 공고")}</Link>
         </CTAButton>
       </div>
     );
@@ -146,14 +150,14 @@ function StageDetail({ place }: { place: PlaceDetail }) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl bg-surface px-4 py-3.5">
         <Link to={`/invest/market/${place.marketId}`} className="min-w-0">
-          <p className="text-[13px] text-muted-foreground">지금 값</p>
+          <p className="text-[13px] text-muted-foreground">{t("지금 값")}</p>
           <p className="flex flex-wrap items-baseline gap-x-2">
             <span className="num text-[20px] font-bold">{formatKRW(place.price ?? 0)}</span>
             {place.changePct !== undefined && <PriceChange pct={place.changePct} className="text-[13px]" />}
           </p>
         </Link>
         <CTAButton asChild size="sm">
-          <Link to={`/invest/market/${place.marketId}/trade?side=buy`}>사기</Link>
+          <Link to={`/invest/market/${place.marketId}/trade?side=buy`}>{t("사기")}</Link>
         </CTAButton>
       </div>
     );
@@ -161,13 +165,13 @@ function StageDetail({ place }: { place: PlaceDetail }) {
   if (place.stage === "collecting") {
     return (
       <p className="text-[14px] leading-relaxed text-muted-foreground">
-        좋아요를 모으는 중이에요. 좋아요가 많이 모이면 DB증권이 ITO를 제안해요. 제안 전에 좋아요를 누르면 우선 청약 대상이 돼요.
+        {t("좋아요를 모으는 중이에요. 좋아요가 많이 모이면 DB증권이 ITO를 제안해요. 제안 전에 좋아요를 누르면 우선 청약 대상이 돼요.")}
       </p>
     );
   }
   return (
     <p className="text-[14px] leading-relaxed text-muted-foreground">
-      아직 ITO 대상이 아니에요. 좋아요가 많이 모이면 DB증권이 ITO를 제안할 수 있어요.
+      {t("아직 ITO 대상이 아니에요. 좋아요가 많이 모이면 DB증권이 ITO를 제안할 수 있어요.")}
     </p>
   );
 }

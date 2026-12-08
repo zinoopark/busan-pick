@@ -3,6 +3,7 @@
 import { ArrowLeftRight, CircleCheck } from "lucide-react";
 import { Link, useFetcher } from "react-router";
 
+import { useT } from "~/lib/i18n";
 import type { ActionResult } from "~/lib/types";
 import { cn } from "~/lib/utils";
 
@@ -31,6 +32,10 @@ export function ShortfallExchange({
   const result = fetcher.data;
   const usdc = usdcFor(shortfallKrw, rate);
   const canCover = usdc <= usdcBalance + 1e-9;
+  const { t } = useT();
+  const [shortPre, shortPost] = t("KRW가 {amount} 모자라요").split("{amount}");
+  const [topupPre, topupPost] = t("USDC도 모자라요. {link}으로 USDC를 먼저 받아 주세요.").split("{link}");
+  const [gotPre, gotPost] = t("{amount}으로 바꿨어요").split("{amount}");
 
   if (shortfallKrw <= 0 && !(result && result.ok)) return null;
 
@@ -39,7 +44,9 @@ export function ShortfallExchange({
       {shortfallKrw > 0 && (
         <>
           <p className="text-[14px] font-semibold">
-            KRW가 <span className="num text-destructive">{formatKRW(shortfallKrw)}</span> 모자라요
+            {shortPre}
+            <span className="num text-destructive">{formatKRW(shortfallKrw)}</span>
+            {shortPost}
           </p>
           {canCover ? (
             <fetcher.Form method="post" action="/wallet/exchange">
@@ -50,19 +57,19 @@ export function ShortfallExchange({
                 tone="secondary"
                 size="md"
                 loading={busy}
-                loadingText="환전하는 중이에요"
+                loadingText={t("환전하는 중이에요")}
               >
                 <ArrowLeftRight aria-hidden className="size-4" />
-                모자란 만큼 환전하기 ({formatUSDC(usdc)})
+                {t("모자란 만큼 환전하기 ({amount})", { amount: formatUSDC(usdc) })}
               </CTAButton>
             </fetcher.Form>
           ) : (
             <p className="text-[13px] text-muted-foreground">
-              USDC도 모자라요.{" "}
+              {topupPre}
               <Link to="/wallet/receive" className="font-semibold text-brand underline-offset-4 hover:underline">
-                시연용 충전
+                {t("시연용 충전")}
               </Link>
-              으로 USDC를 먼저 받아 주세요.
+              {topupPost}
             </p>
           )}
         </>
@@ -73,14 +80,16 @@ export function ShortfallExchange({
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <CircleCheck aria-hidden className="size-4 text-brand" />
               <span>
-                <span className="num">{formatKRW(result.received)}</span>으로 바꿨어요
+                {gotPre}
+                <span className="num">{formatKRW(result.received)}</span>
+                {gotPost}
               </span>
             </span>
             {result.txs[0] && <TxLink tx={result.txs[0]} />}
           </div>
         ) : (
           <p role="alert" className="text-[13px] font-medium text-destructive">
-            {result.error}
+            {t(result.error)}
           </p>
         )
       )}
