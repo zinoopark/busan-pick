@@ -6,6 +6,7 @@ import { useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 import { DemoButton } from "./demo";
+import { AiModeButton } from "./lang-mode";
 
 export function AppBar({
   title,
@@ -42,6 +43,7 @@ export function AppBar({
         {title}
       </h1>
       {right}
+      <AiModeButton className="mr-1" />
       <DemoButton className="mr-1" />
     </header>
   );

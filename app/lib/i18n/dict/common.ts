@@ -26,6 +26,7 @@ export const common: Dict = {
   "AI 모드": ["AI mode", "AIモード", "AI 模式"],
   "AI 모드 켜기": ["Turn on AI mode", "AIモードをオンにする", "開啟 AI 模式"],
   "AI 모드 끄기": ["Turn off AI mode", "AIモードをオフにする", "關閉 AI 模式"],
+  "기본 모드": ["Classic", "通常モード", "一般模式"],
   "대화로 환전·결제·청약·매매를 해요. 화면은 AI가 A2UI로 그려요.": [
     "Exchange, pay, subscribe and trade by chatting. The AI draws the screens with A2UI.",
     "会話で両替・決済・申込・売買ができます。画面はAIがA2UIで描きます。",

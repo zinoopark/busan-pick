@@ -179,7 +179,8 @@ export default function AiScreen() {
         title={
           <span className="inline-flex items-center gap-1.5">
             <Bot aria-hidden className="size-5 text-brand" />
-            {t("AI 모드")}
+            <span className="sr-only">{t("AI 모드")}</span>
+            <span aria-hidden className="hidden min-[360px]:inline">AI</span>
           </span>
         }
         right={

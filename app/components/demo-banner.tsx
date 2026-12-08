@@ -20,9 +20,9 @@ export function DemoBanner({ sticky = true, className }: { sticky?: boolean; cla
       )}
     >
       <div className="relative flex h-7 items-center justify-center">
-        <p className="flex items-center gap-1.5 text-[12px] font-medium tracking-tight">
+        <p className="flex min-w-0 items-center gap-1.5 px-16 text-[12px] font-medium tracking-tight">
           <Info aria-hidden className="size-3.5 opacity-70" />
-          {t(DEMO_BANNER_TEXT)}
+          <span className="truncate">{t(DEMO_BANNER_TEXT)}</span>
         </p>
         <LangModeButton className="absolute right-1.5" />
       </div>

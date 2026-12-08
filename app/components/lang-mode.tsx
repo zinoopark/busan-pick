@@ -1,5 +1,5 @@
 // 시연 띠 오른쪽의 언어 버튼과 그 시트: 언어 넷(한국어·English·日本語·繁體中文)과 AI 모드 켜고 끄기.
-import { Bot, Check, Globe } from "lucide-react";
+import { ArrowLeftRight, Bot, Check, Globe } from "lucide-react";
 import { useState } from "react";
 import { useRouteLoaderData } from "react-router";
 
@@ -7,6 +7,7 @@ import { LOCALE_LABELS, LOCALES, switchLocale, useT } from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 import { BottomSheet } from "./bottom-sheet";
+import { useDemo } from "./demo";
 import type { RootLoaderData } from "./phone-frame";
 
 export const MODE_COOKIE = "bp_mode";
@@ -37,7 +38,6 @@ export function LangModeButton({ className }: { className?: string }) {
       >
         <Globe aria-hidden className="size-3.5" />
         {locale === "zh-TW" ? "繁中" : locale.toUpperCase()}
-        {aiMode && <Bot aria-hidden className="size-3.5" />}
       </button>
       <BottomSheet open={open} onOpenChange={setOpen} title={t("언어와 모드")}>
         <p className="mb-2 text-[13px] font-semibold text-muted-foreground">{t("언어")}</p>
@@ -82,5 +82,29 @@ export function LangModeButton({ className }: { className?: string }) {
         </div>
       </BottomSheet>
     </>
+  );
+}
+
+/** 제목 줄 오른쪽의 모드 버튼. 기본 모드에서는 [AI]로 켜고, AI 모드에서는 [기본 모드]로 돌아간다. 가입 뒤 화면에만. */
+export function AiModeButton({ className }: { className?: string }) {
+  const { t } = useT();
+  const root = useRouteLoaderData("root") as RootLoaderData | undefined;
+  const demo = useDemo();
+  if (!demo) return null;
+  const aiMode = root?.aiMode ?? false;
+  return (
+    <button
+      type="button"
+      onClick={() => setAiMode(!aiMode)}
+      aria-label={aiMode ? t("AI 모드 끄기") : t("AI 모드 켜기")}
+      className={cn(
+        "inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-bold transition-transform active:scale-95",
+        aiMode ? "bg-surface text-foreground" : "bg-brand-soft text-brand-strong",
+        className,
+      )}
+    >
+      {aiMode ? <ArrowLeftRight aria-hidden className="size-3.5" /> : <Bot aria-hidden className="size-4" />}
+      {aiMode ? t("기본 모드") : "AI"}
+    </button>
   );
 }
