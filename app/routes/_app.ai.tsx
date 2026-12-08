@@ -52,7 +52,9 @@ export default function AiScreen() {
   const history = useRef<ChatTurn[]>([]);
   const allA2ui = useRef<unknown[]>([]);
   const sendRef = useRef<(input: Record<string, unknown>, label: string) => void>(() => {});
-  const bottom = useRef<HTMLDivElement>(null);
+  /** 맨 아래를 따라갈지(아래 "맨 아래 따라가기") */
+  const follow = useRef(true);
+  const log = useRef<HTMLDivElement>(null);
 
   // 렌더러 준비 + 지난 대화 되살리기
   useEffect(() => {
@@ -105,6 +107,7 @@ export default function AiScreen() {
     async (input: Record<string, unknown>, label: string | null) => {
       if (busy) return;
       setBusy(true);
+      follow.current = true; // 내가 보냈으면 답까지 따라 내려간다
       const userItem: Item | null = label ? { id: uid(), role: "user", text: label } : null;
       if (userItem) setItems((xs) => [...xs, userItem]);
       try {
@@ -154,9 +157,32 @@ export default function AiScreen() {
     if (items.length === 0) void send({ type: "action", name: "home", context: {} }, null);
   }, [renderer, items.length, send]);
 
+  // 맨 아래 따라가기: 바닥 근처에 있으면(또는 방금 보냈으면) 내용이 자랄 때마다 바닥으로.
+  // AI 화면(A2UI)은 메시지가 들어온 뒤에 그려지며 높이가 늘어나므로, 한 번 내리는 것으로는 모자라다.
+  // 위로 올려 읽는 중이면 끌어내리지 않는다.
+  const toBottom = useCallback(() => {
+    window.scrollTo({ top: document.documentElement.scrollHeight });
+  }, []);
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [items.length, busy]);
+    const onScroll = () => {
+      const gap = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+      follow.current = gap < 160;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (follow.current) toBottom();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [toBottom]);
+  useEffect(() => {
+    if (follow.current) requestAnimationFrame(toBottom);
+  }, [items.length, busy, toBottom]);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -194,7 +220,7 @@ export default function AiScreen() {
           </button>
         }
       />
-      <div className="flex flex-1 flex-col gap-3 px-4 pt-2 pb-4">
+      <div ref={log} className="flex flex-1 flex-col gap-3 px-4 pt-2 pb-4">
         {!renderer && <Thinking label={t("AI 화면을 준비하는 중")} />}
         {items.map((item) => {
           if (item.role === "user") {
@@ -228,7 +254,6 @@ export default function AiScreen() {
           );
         })}
         {busy && <Thinking label={t("AI가 화면을 그리는 중")} />}
-        <div ref={bottom} />
       </div>
       <form
         onSubmit={onSubmit}
