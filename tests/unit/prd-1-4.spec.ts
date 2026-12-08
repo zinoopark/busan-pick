@@ -11,6 +11,7 @@ import { expect, test } from "@playwright/test";
 import { sendIxs } from "../../app/.server/real/chain/connection";
 import { SHARED_ITO } from "../../app/.server/real/config";
 import * as P from "../../app/.server/real/program";
+import { complianceKeypair } from "../../app/.server/real/registry";
 import { type CaseCtx, externalDeposit, generalOnlyRaise, prorata } from "../../scripts/lib/prd-cases";
 
 let h: Harness;
@@ -18,7 +19,7 @@ let ctx: CaseCtx;
 
 test.beforeAll(async () => {
   h = await bootHarness();
-  ctx = { krwMint: h.krwMint, usdcMint: h.usdcMint, shop: h.wallets.shops.samgyetang };
+  ctx = { krwMint: h.krwMint, usdcMint: h.usdcMint, shop: h.wallets.shops.samgyetang, compliance: complianceKeypair(h.reg) };
 });
 
 test.beforeEach(async () => {
@@ -36,7 +37,7 @@ test("1.4·7.4 모집 70%(80% 미달) → 취소, 청약금 전액 반환, 발�
   expect(r.phase).toBe(P.PHASE.cancelled);
   expect(r.after).toEqual(r.before); // 전액 반환
   expect(r.supply).toBe(0n);
-  await expect(sendIxs([await P.ixList(r.mint, r.owners[0], r.owners[0])])).rejects.toThrow();
+  await expect(sendIxs([await P.ixList(r.mint, r.owners[0], r.owners[0], ctx.compliance.publicKey)], [ctx.compliance])).rejects.toThrow();
 });
 
 test("1.4·7.2 초과 청약 → 우선 몫·남은 물량 모두 비례 배정, 깎인 만큼 환불", async () => {

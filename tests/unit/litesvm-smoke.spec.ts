@@ -1,19 +1,21 @@
-// LiteSVM + PGlite 위에서 앱의 서버 모듈로 ITO 한 바퀴를 돈다(SOL·네트워크 안 씀). pnpm test:unit
-// 토큰(KRW·가게 토큰+Metaplex 이름) → 공고 → 우선 청약 대상 → 우선 청약 2 → 마감 → 일반 청약 2 → 마감
-// → 배정(토큰 계정 만들기) → 상장 + 풀 → 매수 → 배당 선언·지급. 잔액은 앱의 읽기 함수(balances, mintSupply,
-// fetchIto, fetchSubs, fetchReserves)로 확인한다.
+// LiteSVM + PGlite 위에서 앱의 서버 모듈(ito.ts)로 계약 셋(발행·명부·시장)을 돈다(SOL·네트워크 안 씀). pnpm test:unit
+// 토큰(Token-2022 + 양도 제한 hook) → 공고 → 우선 청약 대상 → 우선 청약 2 → 마감 → 일반 청약 2 → 마감
+// → 배정(발행 + 명부) → 상장 + 풀 → 매수 → 배당 선언·받기. 그리고 실서비스 규칙: 양도 제한(KYC), hook 직접 부르기 막기,
+// 관리자 정족수(2-of-3), 기한 환불, 배당 기준(선언 때의 보유량).
 import { bootHarness, type Harness } from "../support/harness";
 
 import { Metadata } from "@metaplex-foundation/mpl-token-metadata";
-import { getMint } from "@solana/spl-token";
-import { type Connection, Keypair, type PublicKey } from "@solana/web3.js";
+import { createTransferCheckedInstruction, getMint, getTokenMetadata, getTransferHook, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
+import { type Connection, Keypair, type PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { expect, test } from "@playwright/test";
 
 import { sendIxs, useConnectionsForTests } from "../../app/.server/real/chain/connection";
-import { ata, balances, createMintIxs, ensureAtaIx, metadataPda, mintSupply, mintToIxs } from "../../app/.server/real/chain/tokens";
-import { JAEMO, SHARE_DECIMALS, TOKEN_META } from "../../app/.server/real/config";
+import { balances, ensureShareAtaIx, metadataPda, mintSupply, mintToIxs, shareAta } from "../../app/.server/real/chain/tokens";
+import { sendUnits } from "../../app/.server/real/chain/units";
+import { JAEMO, TOKEN_META } from "../../app/.server/real/config";
+import * as ito from "../../app/.server/real/ito";
 import * as P from "../../app/.server/real/program";
-import { pk } from "../../app/.server/real/registry";
+import { complianceKeypair, pk } from "../../app/.server/real/registry";
 import { intentOfInstructions } from "../support/litesvm-connection";
 
 let h: Harness;
@@ -40,100 +42,80 @@ async function krwOf(owners: PublicKey[]) {
   return Promise.all(owners.map(async (o) => (await balances(o, [h.krwMint]))[0]));
 }
 
-test("ITO 한 바퀴: 토큰·공고·우선/일반 청약·배정·상장·풀·매수·배당", async () => {
+test("ITO 한 바퀴: 토큰(Token-2022)·공고·우선/일반 청약·배정·상장·풀·매수·배당(명부)", async () => {
   const t0 = performance.now();
   const [d0, d1, , d3, d4, d5] = h.wallets.demo;
   const shop = h.wallets.shops.jaemo;
   const dbsec = h.wallets.dbsec;
+  const compliance = complianceKeypair(h.reg);
   const price = BigInt(JAEMO.price);
 
-  // ── 시드(KRW 토큰과 이름, 환전 지갑, config) ──
+  // ── 시드(KRW 토큰과 이름, 환전 지갑, 세 프로그램 설정, KYC) ──
   expect(await P.configExists()).toBe(true);
   const krwMd = await Metadata.fromAccountAddress(asConnection(h.rpc), metadataPda(h.krwMint));
   expect({ name: clean(krwMd.data.name), symbol: clean(krwMd.data.symbol) }).toEqual(TOKEN_META.krw);
   expect(await balances(h.wallets.exchange.publicKey, [h.usdcMint, h.krwMint])).toEqual([1_000_000n * 10n ** 6n, 1_000_000_000n]);
+  expect(await P.fetchInvestors([d0.publicKey, dbsec.publicKey, shop.publicKey])).toEqual([true, true, true]);
   const startKrw = await krwOf([d0.publicKey, d1.publicKey, d3.publicKey, d4.publicKey, d5.publicKey]);
   expect(startKrw).toEqual(Array(5).fill(10_000_000_000n));
 
-  // ── 가게 토큰(Metaplex 이름) + ITO 공고: createJaemo처럼 한 거래 ──
+  // ── 가게 토큰(Token-2022: 양도 제한 hook + 이름) → ITO 공고(명부에 증권 등록) → 풀 ──
   const mintKp = Keypair.generate();
   const mint = mintKp.publicKey;
-  const { ixs: mintIxs } = await createMintIxs({ name: JAEMO.tokenName, symbol: JAEMO.symbol, decimals: SHARE_DECIMALS, mint: mintKp, handOverTo: P.itoPda(mint) });
-  const createIto = await P.ixCreateIto({
-    shareMint: mint,
-    shop: shop.publicKey,
-    lpProvider: dbsec.publicKey,
-    price: JAEMO.price,
-    offerQty: JAEMO.offerQty,
-    priorityQty: JAEMO.priorityQty,
-    liquidityQty: JAEMO.liquidityQty,
-    minRaiseBps: JAEMO.minRaiseBps,
-  });
-  await sendIxs([...mintIxs, createIto], [mintKp]);
-  const md = await Metadata.fromAccountAddress(asConnection(h.rpc), metadataPda(mint));
-  expect({ name: clean(md.data.name), symbol: clean(md.data.symbol) }).toEqual({ name: JAEMO.tokenName, symbol: JAEMO.symbol });
-  const mintInfo = await getMint(asConnection(h.rpc), mint);
+  const u = await ito.openUnits({ mint: mintKp, name: JAEMO.tokenName, symbol: JAEMO.symbol, shop: shop.publicKey, lpProvider: dbsec.publicKey, terms: JAEMO, compliance });
+  await sendUnits([u.open], { first: u.mint });
+  await sendUnits([u.pool, ...(await ito.holdingUnits(mint, [dbsec.publicKey]))]);
+  const mintInfo = await getMint(asConnection(h.rpc), mint, "confirmed", TOKEN_2022_PROGRAM_ID);
   expect(mintInfo.mintAuthority?.toBase58()).toBe(P.itoPda(mint).toBase58()); // 발행 권한은 계약(ITO PDA)에만
   expect(mintInfo.decimals).toBe(0);
-  expect((await P.fetchIto(mint))?.phase).toBe(P.PHASE.priority);
+  expect(getTransferHook(mintInfo)?.programId.toBase58()).toBe(P.registryProgramId().toBase58()); // 양도 제한 = 명부
+  const md = await getTokenMetadata(asConnection(h.rpc), mint, "confirmed", TOKEN_2022_PROGRAM_ID);
+  expect({ name: md?.name, symbol: md?.symbol }).toEqual({ name: JAEMO.tokenName, symbol: JAEMO.symbol });
+  const ito0 = await P.fetchIto(mint);
+  expect(ito0?.phase).toBe(P.PHASE.priority);
+  expect(ito0!.closeAt).toBeGreaterThan(Date.now() / 1000 + 29 * 86_400);
 
   // ── 우선 청약 대상 + 우선 청약 2(요청 22,000 > 우선 몫 18,000 → 비례 배정) ──
-  for (const [k, qty] of [[d0, 12_000], [d1, 10_000]] as const) {
-    await sendIxs([await P.ixGrantPriority(mint, k.publicKey), await P.ixSubscribe(mint, k.publicKey, qty, P.PHASE.priority)], [k]);
-  }
+  const pri = await Promise.all(
+    ([[d0, 12_000], [d1, 10_000]] as const).map(([k, q]) => ito.subscribeUnit(mint, k, q, P.PHASE.priority, { grant: compliance, holding: true })),
+  );
+  await sendUnits(pri);
   expect(await krwOf([d0.publicKey, d1.publicKey])).toEqual([10_000_000_000n - 12_000n * price, 10_000_000_000n - 10_000n * price]);
   expect(vaultAmount(P.escrowPda(mint))).toBe(22_000n * price);
 
-  // ── 우선 마감 + 일반 청약(step2처럼 마감과 첫 청약을 한 거래로). 요청 80,000 > 일반 몫 72,000 ──
-  // 마감만 따로 두 번 보내면 안 된다: sendIxs가 블록해시를 20초 재사용해서 같은 바이트가 된다(아래 "같은 명령 두 번" 테스트)
-  await sendIxs([await P.ixAdvance(mint), await P.ixSubscribe(mint, d3.publicKey, 40_000, P.PHASE.general)], [d3]);
-  expect(await P.fetchIto(mint)).toMatchObject({ phase: P.PHASE.general, generalCap: JAEMO.offerQty - JAEMO.priorityQty, priorityRequested: 22_000 });
-  await sendIxs([await P.ixSubscribe(mint, d4.publicKey, 40_000, P.PHASE.general)], [d4]);
-  expect(await P.fetchIto(mint)).toMatchObject({ generalRequested: 80_000, subCount: 4 });
+  // ── 우선 마감 + 일반 청약 2. 요청 80,000 > 일반 몫 72,000 ──
+  const close1 = await ito.closeUnit(mint, (await P.fetchIto(mint))!, P.PHASE.priority, compliance);
+  const gen = await Promise.all([d3, d4].map((k) => ito.subscribeUnit(mint, k, 40_000, P.PHASE.general, { holding: true })));
+  await sendUnits(gen, { first: close1 });
+  expect(await P.fetchIto(mint)).toMatchObject({ phase: P.PHASE.general, generalCap: JAEMO.offerQty - JAEMO.priorityQty, generalRequested: 80_000, subCount: 4 });
 
   // 같은 기간에 두 번 청약하면 계약이 거절한다: 앱의 job()이 보는 "already in use"가 메시지에 있어야 한다
   const again = await sendIxs([await P.ixSubscribe(mint, d3.publicKey, 1, P.PHASE.general)], [d3]).catch((e: Error) => e);
   expect(again).toBeInstanceOf(Error);
   expect(String((again as Error).message)).toMatch(/already in use/);
-  expect(String((again as Error).message)).toMatch(/custom program error: 0x0/);
 
-  // ── 일반 마감 + 배정(step3처럼 마감과 첫 배정을 한 거래로). 배정 거래가 토큰 계정도 만든다 ──
+  // ── 일반 마감 + 배정(발행 + 명부 기록) ──
+  const round = await ito.settleAll(mint, [d0, d1, d3, d4].map((k) => k.publicKey), compliance);
+  await sendUnits(round.units, { first: round.close });
   const work = [
-    { k: d0, phase: P.PHASE.priority, allocated: 9_818n }, // 12,000 × 18,000 / 22,000
-    { k: d1, phase: P.PHASE.priority, allocated: 8_181n }, // 10,000 × 18,000 / 22,000
-    { k: d3, phase: P.PHASE.general, allocated: 36_000n }, // 40,000 × 72,000 / 80,000
-    { k: d4, phase: P.PHASE.general, allocated: 36_000n },
+    { k: d0, allocated: 9_818n }, // 12,000 × 18,000 / 22,000
+    { k: d1, allocated: 8_181n }, // 10,000 × 18,000 / 22,000
+    { k: d3, allocated: 36_000n }, // 40,000 × 72,000 / 80,000
+    { k: d4, allocated: 36_000n },
   ];
-  for (const [i, w] of work.entries()) {
-    const close = i === 0 ? [await P.ixAdvance(mint)] : [];
-    await sendIxs([...close, ensureAtaIx(mint, w.k.publicKey), await P.ixSettle(mint, w.k.publicKey, w.phase)]);
-    if (i === 0) expect((await P.fetchIto(mint))?.phase).toBe(P.PHASE.settling);
-  }
   for (const w of work) expect((await balances(w.k.publicKey, [mint]))[0], w.k.publicKey.toBase58()).toBe(w.allocated);
-  const requested = [12_000n, 10_000n, 40_000n, 40_000n];
-  expect(await krwOf(work.map((w) => w.k.publicKey))).toEqual(
-    work.map((w, i) => 10_000_000_000n - requested[i] * price + (requested[i] - w.allocated) * price),
-  );
-  const subs = await P.fetchSubs(mint, [d0.publicKey, d3.publicKey]);
-  expect(subs[0][0]).toEqual({ phase: P.PHASE.priority, requested: 12_000, allocated: 9_818, settled: true });
-  expect(subs[1][1]).toEqual({ phase: P.PHASE.general, requested: 40_000, allocated: 36_000, settled: true });
-  const allocatedTotal = work.reduce((a, w) => a + w.allocated, 0n); // 89,999
-  expect(await P.fetchIto(mint)).toMatchObject({ settledCount: 4, subCount: 4, allocatedTotal: Number(allocatedTotal) });
+  const holdings = await P.fetchHoldings(mint, work.map((w) => shareAta(mint, w.k.publicKey)));
+  expect(holdings.map((x) => BigInt(x!.balance))).toEqual(work.map((w) => w.allocated)); // 명부 = 토큰 잔액
+  const allocatedTotal = work.reduce((acc, w) => acc + w.allocated, 0n); // 89,999
+  expect(await P.fetchIto(mint)).toMatchObject({ phase: P.PHASE.settling, settledCount: 4, subCount: 4, allocatedTotal: Number(allocatedTotal) });
   expect(await mintSupply(mint)).toBe(allocatedTotal);
   expect(vaultAmount(P.escrowPda(mint))).toBe(allocatedTotal * price);
 
-  // ── 상장(대금 나누기) + DB증권이 풀을 만든다: step3의 list+pool 단위처럼 한 거래 ──
+  // ── 상장(대금 나누기 + 유동성 몫 발행) + DB증권이 풀에 첫 유동성 ──
+  await sendUnits(await ito.listPrepUnits(mint, { lp: dbsec.publicKey, shop: shop.publicKey, krwMint: h.krwMint }));
+  const list = await ito.listUnit(mint, (await P.fetchIto(mint))!, { lp: dbsec, shop: shop.publicKey, krwMint: h.krwMint, compliance });
+  await sendUnits([list!]);
   const liquidity = BigInt(JAEMO.liquidityQty);
-  await sendIxs(
-    [
-      ensureAtaIx(mint, dbsec.publicKey),
-      ensureAtaIx(h.krwMint, dbsec.publicKey),
-      ensureAtaIx(h.krwMint, shop.publicKey),
-      await P.ixList(mint, dbsec.publicKey, shop.publicKey),
-      await P.ixCreatePool(mint, dbsec.publicKey, JAEMO.liquidityQty, JAEMO.liquidityQty * JAEMO.price),
-    ],
-    [dbsec],
-  );
   expect((await P.fetchIto(mint))?.phase).toBe(P.PHASE.listed);
   expect(await P.fetchReserves([mint])).toEqual([{ share: JAEMO.liquidityQty, krw: JAEMO.liquidityQty * JAEMO.price }]);
   const shopKrw = allocatedTotal * price - liquidity * price; // 가게 몫 = 에스크로 - 유동성 몫
@@ -141,52 +123,165 @@ test("ITO 한 바퀴: 토큰·공고·우선/일반 청약·배정·상장·풀�
   expect(await mintSupply(mint)).toBe(allocatedTotal + liquidity);
   expect(vaultAmount(P.escrowPda(mint))).toBe(0n);
 
-  // ── 매수 100개(exact out). 계약의 amount_in_exact_out과 같은 식으로 기대값을 셈 ──
+  // ── 매수 100개(exact out, 시장 프로그램). 계약의 amount_in_exact_out과 같은 식으로 기대값을 셈 ──
   const [r0] = await P.fetchReserves([mint]);
   const buyQty = 100;
   const krwIn = BigInt(Math.floor((r0!.krw * buyQty * 1000) / ((r0!.share - buyQty) * 997)) + 1); // 1,013,141
+  await sendUnits(await ito.holdingUnits(mint, [d5.publicKey]));
   const swapSig = await sendIxs(
-    [ensureAtaIx(mint, d5.publicKey), await P.ixSwap({ shareMint: mint, user: d5.publicKey, krwToShare: true, exactOut: true, amount: buyQty, limit: Number(krwIn) })],
+    [await P.ixSwap({ shareMint: mint, user: d5.publicKey, krwToShare: true, exactOut: true, amount: buyQty, limit: Number(krwIn) })],
     [d5],
   );
   expect(await P.fetchReserves([mint])).toEqual([{ share: r0!.share - buyQty, krw: r0!.krw + Number(krwIn) }]);
   expect(await balances(d5.publicKey, [mint, h.krwMint])).toEqual([BigInt(buyQty), 10_000_000_000n - krwIn]);
-  // onchain.ts krwDeltaInTx가 읽는 그대로: getTransaction의 pre/postTokenBalances에서 owner·mint로 고른 KRW 변화량
   const tx = await h.rpc.getTransaction(swapSig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
   type Balances = { owner?: string; mint: string; uiTokenAmount: { amount: string } }[];
-  const pick = (list: Balances) =>
-    Number(list.find((b) => b.owner === d5.publicKey.toBase58() && b.mint === h.krwMint.toBase58())?.uiTokenAmount.amount ?? 0);
+  const pick = (l: Balances) => Number(l.find((b) => b.owner === d5.publicKey.toBase58() && b.mint === h.krwMint.toBase58())?.uiTokenAmount.amount ?? 0);
   expect(tx?.meta.err).toBeNull();
   expect(pick(tx!.meta.postTokenBalances) - pick(tx!.meta.preTokenBalances)).toBe(-Number(krwIn));
 
-  // ── 배당: 가게가 발행량 × 100원을 넣고(선언), 보유 계정마다 지급(풀 몫은 유동성 공급자 DB증권에게) ──
+  // ── 배당: 가게가 발행량 × 100원을 명부 금고에 넣고(선언), 보유 계좌마다 받기(풀 몫은 유동성 공급자 DB증권에게) ──
   const per = BigInt(JAEMO.dividendPerToken);
   const supply = await mintSupply(mint);
-  await sendIxs([await P.ixDeclareDividend(mint, shop.publicKey, 1, JAEMO.dividendPerToken)], [shop]);
-  expect(vaultAmount(P.dividendVault(mint, 1))).toBe(supply * per);
+  await sendUnits([(await ito.declareUnit(mint, { shop, round: 1, perToken: JAEMO.dividendPerToken }))!]);
+  expect(await ito.declareUnit(mint, { shop, round: 1, perToken: JAEMO.dividendPerToken })).toBeNull(); // 같은 회차는 한 번
+  expect(vaultAmount(P.dividendVault(mint))).toBe(supply * per);
   expect((await krwOf([shop.publicKey]))[0]).toBe(shopKrw - supply * per);
 
   const holders = [d0, d1, d3, d4, d5].map((k) => k.publicKey);
   const shares = await Promise.all(holders.map(async (o) => (await balances(o, [mint]))[0]));
   const krwBefore = await krwOf([...holders, dbsec.publicKey]);
-  const payouts = [
-    ...holders.map((o) => ({ owner: o, holderShare: ata(mint, o), viaPool: false })),
-    { owner: dbsec.publicKey, holderShare: P.poolShareVault(mint), viaPool: true },
-  ];
-  for (const p of payouts) {
-    await sendIxs([
-      ensureAtaIx(h.krwMint, p.owner),
-      await P.ixPayDividend({ shareMint: mint, round: 1, holderShare: p.holderShare, recipientKrw: ata(h.krwMint, p.owner), viaPool: p.viaPool }),
-    ]);
-  }
+  const pay = await ito.payAll(mint, { round: 1, holders: [...holders, dbsec.publicKey], lp: dbsec.publicKey, krwMint: h.krwMint });
+  await sendUnits(pay.units);
   const poolShare = BigInt((await P.fetchReserves([mint]))[0]!.share);
-  expect(await krwOf([...holders, dbsec.publicKey])).toEqual([...shares.map((s, i) => krwBefore[i] + s * per), krwBefore[5] + poolShare * per]);
-  expect(vaultAmount(P.dividendVault(mint, 1))).toBe(0n); // 발행량 전부에 나눠 줬다
+  expect(await krwOf([...holders, dbsec.publicKey])).toEqual([...shares.map((sh, i) => krwBefore[i] + sh * per), krwBefore[5] + poolShare * per]);
+  expect(vaultAmount(P.dividendVault(mint))).toBe(0n); // 발행량 전부에 나눠 줬다
+  expect((await ito.payAll(mint, { round: 1, holders, lp: dbsec.publicKey, krwMint: h.krwMint })).units).toEqual([]); // 두 번 받지 않는다
 
   const ms = Math.round(performance.now() - t0);
   const sends = h.rpc.calls.sendRawTransaction ?? 0;
   test.info().annotations.push({ type: "smoke", description: `${ms}ms, 거래 ${sends}번 보냄` });
   console.log(`[smoke] ITO 한 바퀴 ${ms}ms, sendRawTransaction ${sends}번, 부팅 ${JSON.stringify(h.timings)}`);
+});
+
+// ─── 실서비스 규칙: 양도 제한(KYC), 관리자 정족수, 기한 환불, 배당 기준 ─────────────
+
+/** 상장까지 마친 가게 토큰(투자자 d0가 1,000개, 풀 500개) */
+async function listedToken(symbol: string) {
+  const [d0] = h.wallets.demo;
+  const dbsec = h.wallets.dbsec;
+  const shop = h.wallets.shops.samgyetang;
+  const compliance = complianceKeypair(h.reg);
+  const mintKp = Keypair.generate();
+  const mint = mintKp.publicKey;
+  const terms = { price: 10_000, offerQty: 1_000, priorityQty: 0, liquidityQty: 500, minRaiseBps: 8_000 };
+  const u = await ito.openUnits({ mint: mintKp, name: `시험 ${symbol}`, symbol, shop: shop.publicKey, lpProvider: dbsec.publicKey, terms, compliance });
+  await sendUnits([u.open], { first: u.mint });
+  await sendUnits([u.pool, ...(await ito.holdingUnits(mint, [dbsec.publicKey]))]);
+  const fill = await ito.generalFill(mint, [d0], compliance);
+  await sendUnits(fill.units, { first: fill.close });
+  const round = await ito.settleAll(mint, [d0.publicKey], compliance);
+  await sendUnits(round.units, { first: round.close });
+  await sendUnits(await ito.listPrepUnits(mint, { lp: dbsec.publicKey, shop: shop.publicKey, krwMint: h.krwMint }));
+  await sendUnits([(await ito.listUnit(mint, (await P.fetchIto(mint))!, { lp: dbsec, shop: shop.publicKey, krwMint: h.krwMint, compliance }))!]);
+  return { mint, shop, d0, compliance };
+}
+
+/** 가게 토큰 직접 보내기(Token-2022 transfer_checked + 명부 hook 계정) */
+async function sendShare(mint: PublicKey, from: Keypair, to: PublicKey, amount: number) {
+  const src = shareAta(mint, from.publicKey);
+  const dst = shareAta(mint, to);
+  const ix = createTransferCheckedInstruction(src, mint, dst, from.publicKey, BigInt(amount), 0, [], TOKEN_2022_PROGRAM_ID);
+  ix.keys.push(...P.hookAccounts(mint, src, dst));
+  return sendIxs([ensureShareAtaIx(mint, to), ix], [from]);
+}
+
+test("양도 제한: KYC 안 된 지갑(명부에 보유 계좌 없음)으로는 가게 토큰을 보낼 수 없고, KYC 뒤에는 된다", async () => {
+  const { mint, d0, compliance } = await listedToken("양도");
+  const outsider = Keypair.generate();
+  await expect(sendShare(mint, d0, outsider.publicKey, 10)).rejects.toThrow();
+  // 보유 계좌를 열려 해도 KYC(투자자 등록)가 없으면 계약이 거절한다
+  await expect(sendIxs([ensureShareAtaIx(mint, outsider.publicKey), await P.ixOpenHolding(mint, outsider.publicKey)])).rejects.toThrow();
+  await sendUnits(await ito.kycUnits([outsider.publicKey], compliance));
+  await sendUnits(await ito.holdingUnits(mint, [outsider.publicKey]));
+  await sendShare(mint, d0, outsider.publicKey, 10);
+  expect((await balances(outsider.publicKey, [mint]))[0]).toBe(10n);
+  const [hd, ho] = await P.fetchHoldings(mint, [shareAta(mint, d0.publicKey), shareAta(mint, outsider.publicKey)]);
+  expect([hd!.balance, ho!.balance]).toEqual([990, 10]); // 명부가 hook으로 함께 옮겨졌다
+  // 동결하면 보내지도 받지도 못한다
+  await sendIxs([await P.ixSetFrozen(shareAta(mint, outsider.publicKey), true, compliance.publicKey)], [compliance]);
+  await expect(sendShare(mint, d0, outsider.publicKey, 1)).rejects.toThrow();
+});
+
+test("명부 hook은 Token-2022의 옮기기 안에서만 돈다(직접 불러 명부를 흔들 수 없다)", async () => {
+  const { mint, d0 } = await listedToken("직접");
+  const src = shareAta(mint, d0.publicKey);
+  const dst = P.poolShareVault(mint);
+  const execute = new TransactionInstruction({
+    programId: P.registryProgramId(),
+    keys: [
+      { pubkey: src, isSigner: false, isWritable: false },
+      { pubkey: mint, isSigner: false, isWritable: false },
+      { pubkey: dst, isSigner: false, isWritable: false },
+      { pubkey: d0.publicKey, isSigner: false, isWritable: false },
+      ...P.hookAccounts(mint, src, dst).filter((m) => !m.pubkey.equals(P.registryProgramId())).sort((a, b) => Number(a.pubkey.equals(P.extraMetasPda(mint))) * -1 + Number(b.pubkey.equals(P.extraMetasPda(mint)))),
+    ],
+    data: Buffer.concat([Buffer.from([105, 37, 101, 197, 75, 251, 102, 26]), Buffer.from(new BigUint64Array([100n]).buffer)]),
+  });
+  await expect(sendIxs([execute])).rejects.toThrow();
+  const [hd] = await P.fetchHoldings(mint, [src]);
+  expect(hd!.balance).toBe(1_000);
+});
+
+test("관리자 정족수: 관리자 한 명(ops)만 서명한 관리 명령은 거절된다", async () => {
+  const compliance = complianceKeypair(h.reg);
+  const mintKp = Keypair.generate();
+  const mint = mintKp.publicKey;
+  const u = await ito.openUnits({ mint: mintKp, name: "시험 정족수", symbol: "QRM", shop: h.wallets.shops.samgyetang.publicKey, lpProvider: h.wallets.dbsec.publicKey, terms: { price: 10_000, offerQty: 1_000, priorityQty: 0, liquidityQty: 0, minRaiseBps: 8_000 }, compliance });
+  // 준법감시 서명 없이(ops 하나만): remaining accounts에서 준법감시를 서명자가 아닌 것으로
+  const lone = await P.ixAdvance(mint, compliance.publicKey);
+  await sendUnits([u.open], { first: u.mint });
+  lone.keys = lone.keys.map((k) => (k.pubkey.equals(compliance.publicKey) ? { ...k, isSigner: false } : k));
+  await expect(sendIxs([lone])).rejects.toThrow(/0x1770|Unauthorized/); // 6000
+  expect((await P.fetchIto(mint))?.phase).toBe(P.PHASE.priority);
+  await sendIxs([await P.ixAdvance(mint, compliance.publicKey)], [compliance]); // 둘이면 된다
+  expect((await P.fetchIto(mint))?.phase).toBe(P.PHASE.general);
+});
+
+test("기한 환불: 마감 예정 + 7일이 지나도 기간이 열려 있으면 누구나 취소하고, 청약금은 모두 돌아온다", async () => {
+  const compliance = complianceKeypair(h.reg);
+  const [d0] = h.wallets.demo;
+  const mintKp = Keypair.generate();
+  const mint = mintKp.publicKey;
+  const u = await ito.openUnits({ mint: mintKp, name: "시험 기한", symbol: "EXP", shop: h.wallets.shops.samgyetang.publicKey, lpProvider: h.wallets.dbsec.publicKey, terms: { price: 10_000, offerQty: 1_000, priorityQty: 0, liquidityQty: 0, minRaiseBps: 8_000 }, compliance });
+  await sendUnits([u.open], { first: u.mint });
+  const fill = await ito.generalFill(mint, [d0], compliance, { total: 900 });
+  await sendUnits(fill.units, { first: fill.close });
+  const [before] = await krwOf([d0.publicKey]);
+  await expect(sendIxs([await P.ixExpire(mint)])).rejects.toThrow(); // 아직 기한 전
+  h.chain.warpClock(BigInt(ito.SUBSCRIPTION_DAYS + 8) * 86_400n);
+  await sendIxs([await P.ixExpire(mint)]); // 누구나(관리자 서명 없이)
+  expect((await P.fetchIto(mint))?.phase).toBe(P.PHASE.cancelled);
+  const round = await ito.settleAll(mint, [d0.publicKey], compliance);
+  await sendUnits(round.units);
+  expect((await krwOf([d0.publicKey]))[0]).toBe(before + 900n * 10_000n);
+  expect(await mintSupply(mint)).toBe(0n);
+});
+
+test("배당 기준: 선언한 때의 보유량대로. 선언 뒤에 토큰을 옮겨도 받을 몫은 그대로(두 번 받지 못한다)", async () => {
+  const { mint, shop, d0, compliance } = await listedToken("기준");
+  const [, d1] = h.wallets.demo;
+  await sendUnits(await ito.holdingUnits(mint, [d1.publicKey]));
+  await sendUnits([{ key: "fund", ixs: mintToIxs(h.krwMint, shop.publicKey, 10_000_000n) }]);
+  await sendUnits([(await ito.declareUnit(mint, { shop, round: 1, perToken: 100 }))!]); // 1,000개 × 100 = 100,000
+  await sendShare(mint, d0, d1.publicKey, 1_000); // 선언 뒤 모두 넘김
+  const [h0, h1] = await P.fetchHoldings(mint, [shareAta(mint, d0.publicKey), shareAta(mint, d1.publicKey)]);
+  expect([h0!.claimable, h1!.claimable]).toEqual([100_000, 0]);
+  const [k0, k1] = await krwOf([d0.publicKey, d1.publicKey]);
+  const pay = await ito.payAll(mint, { round: 1, holders: [d0.publicKey, d1.publicKey], lp: h.wallets.dbsec.publicKey, krwMint: h.krwMint });
+  await sendUnits(pay.units);
+  expect(await krwOf([d0.publicKey, d1.publicKey])).toEqual([k0 + 100_000n, k1]);
+  expect(compliance).toBeTruthy();
 });
 
 // ─── 오류 주입: 거래 보내기(connection.ts sendIxs) ─────────────────────────

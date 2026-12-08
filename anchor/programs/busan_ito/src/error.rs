@@ -33,22 +33,10 @@ pub enum BusanPickError {
     InsufficientEscrow, // 6013
     #[msg("Share mint and KRW mint must differ")]
     SameMint, // 6014
-    #[msg("Pool reserves are insufficient")]
-    InsufficientLiquidity, // 6015
-    #[msg("Slippage limit exceeded")]
-    SlippageExceeded, // 6016
-    #[msg("Swap output would be zero")]
-    ZeroOutput, // 6017
-    #[msg("Constant product invariant violated")]
-    InvariantViolated, // 6018
-    #[msg("Pool account is required for the pool vault and must match it")]
-    InvalidPool, // 6019
-    #[msg("Recipient KRW account owner is not entitled to this dividend")]
-    InvalidRecipient, // 6020
-    #[msg("Holder account has no tokens to be paid")]
-    NothingToPay, // 6021
-    #[msg("Share mint supply is zero")]
-    ZeroSupply, // 6022
-    #[msg("Dividend payments would exceed the funded amount")]
-    DividendOverpaid, // 6023
+    #[msg("Subscriber is not a KYC-approved investor with an open holding")]
+    NotKyc, // 6015
+    #[msg("Refund deadline has not passed")]
+    DeadlineNotPassed, // 6016
+    #[msg("Admins must be distinct and threshold between 1 and the admin count")]
+    InvalidAdmins, // 6017
 }

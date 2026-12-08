@@ -1,12 +1,17 @@
 use anchor_lang::prelude::*;
 
-use crate::{constants::BPS_DENOMINATOR, error::BusanPickError};
+use crate::{
+    constants::{ADMIN_COUNT, BPS_DENOMINATOR},
+    error::BusanPickError,
+};
 
 /// Global settings. PDA `["config"]`.
 #[account]
 #[derive(InitSpace)]
 pub struct Config {
-    pub admin: Pubkey,
+    /// 관리자 셋(DB증권 운영, 준법감시, 비상용). 관리 명령은 그중 `threshold`명이 함께 서명해야 한다.
+    pub admins: [Pubkey; ADMIN_COUNT],
+    pub threshold: u8,
     /// KRW won stablecoin mint (0 decimals).
     pub krw_mint: Pubkey,
     pub bump: u8,
@@ -44,6 +49,8 @@ pub struct Ito {
     pub liquidity_qty: u64,
     /// Minimum raise in basis points of `offer_qty` (8000 = 80%).
     pub min_raise_bps: u16,
+    /// 청약 마감 예정 시각(unix). 이 시각 + 7일이 지나도 기간이 열려 있으면 누구나 취소할 수 있다.
+    pub close_at: i64,
     pub phase: Phase,
     pub priority_requested: u64,
     pub general_requested: u64,
@@ -110,49 +117,20 @@ pub struct Subscription {
     pub bump: u8,
 }
 
-/// Constant-product pool (share token / KRW), single liquidity provider, no LP token.
-/// PDA `["pool", share_mint]`.
-#[account]
-#[derive(InitSpace)]
-pub struct Pool {
-    pub share_mint: Pubkey,
-    pub krw_mint: Pubkey,
-    /// `["pool_share", pool]`
-    pub share_vault: Pubkey,
-    /// `["pool_krw", pool]`
-    pub krw_vault: Pubkey,
-    /// Receives the pool's share of dividends (fees accrue in the reserves).
-    pub lp_provider: Pubkey,
-    pub bump: u8,
-    pub share_vault_bump: u8,
-    pub krw_vault_bump: u8,
-}
-
-/// One dividend round. PDA `["div", share_mint, round as u16 LE]`.
-#[account]
-#[derive(InitSpace)]
-pub struct Dividend {
-    pub share_mint: Pubkey,
-    pub round: u16,
-    /// KRW per share token.
-    pub per_token: u64,
-    /// `per_token * share_mint.supply` deposited into the vault.
-    pub funded: u64,
-    pub paid: u64,
-    pub bump: u8,
-    pub vault_bump: u8,
-}
-
-/// Payment receipt; its existence prevents paying the same holder account twice.
-/// PDA `["paid", dividend, holder_share_account]`.
-#[account]
-#[derive(InitSpace)]
-pub struct Receipt {
-    pub dividend: Pubkey,
-    /// Holder share token account that was paid for.
-    pub holder: Pubkey,
-    /// KRW token account that received the payment.
-    pub recipient: Pubkey,
-    pub amount: u64,
-    pub bump: u8,
+impl Config {
+    /// 관리자 중 서명한 사람(중복 제외)이 threshold 이상인지
+    pub fn require_quorum(&self, signers: &[AccountInfo]) -> Result<()> {
+        let mut seen = [false; ADMIN_COUNT];
+        let mut n: u8 = 0;
+        for a in signers.iter().filter(|a| a.is_signer) {
+            for (i, k) in self.admins.iter().enumerate() {
+                if !seen[i] && a.key == k {
+                    seen[i] = true;
+                    n += 1;
+                }
+            }
+        }
+        require!(n >= self.threshold, BusanPickError::Unauthorized);
+        Ok(())
+    }
 }

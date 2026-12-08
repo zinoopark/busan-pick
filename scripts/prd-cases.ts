@@ -10,7 +10,7 @@ import { explorerTxUrl } from "../app/.server/real/chain/connection";
 import { opsKeypair } from "../app/.server/real/chain/keys";
 import { USDC_DECIMALS } from "../app/.server/real/config";
 import * as P from "../app/.server/real/program";
-import { loadRegistry, pk, walletKeypair } from "../app/.server/real/registry";
+import { complianceKeypair, loadRegistry, pk, walletKeypair } from "../app/.server/real/registry";
 import { type CaseCtx, externalDeposit, generalOnlyRaise, prorata } from "./lib/prd-cases";
 
 const lines: string[] = [];
@@ -23,7 +23,7 @@ const log = (label: string, sig: string) => {
 async function main() {
   console.log("ops", opsKeypair().publicKey.toBase58());
   const reg = await loadRegistry();
-  const ctx: CaseCtx = { krwMint: pk(reg.krwMint), usdcMint: pk(reg.usdcMint), shop: walletKeypair(reg.wallets.shops.samgyetang), log };
+  const ctx: CaseCtx = { krwMint: pk(reg.krwMint), usdcMint: pk(reg.usdcMint), shop: walletKeypair(reg.wallets.shops.samgyetang), compliance: complianceKeypair(reg), log };
   lines.push(`# devnet 기록: PRD 1.4의 시나리오 밖 기능\n\n${new Date().toISOString()} 에 \`pnpm prd-cases\`로 남긴 거래. 프로그램 ${P.programId().toBase58()}`);
 
   lines.push("\n### 1. 다른 지갑에서 USDC 입금");

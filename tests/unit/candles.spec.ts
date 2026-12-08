@@ -6,7 +6,7 @@ import { bootHarness, type Harness } from "../support/harness";
 import { expect, test } from "@playwright/test";
 
 import { sendIxs } from "../../app/.server/real/chain/connection";
-import { ensureAtaIx } from "../../app/.server/real/chain/tokens";
+import { ensureShareAtaIx } from "../../app/.server/real/chain/tokens";
 import { poolHistory } from "../../app/.server/real/chart";
 import * as P from "../../app/.server/real/program";
 import { pk } from "../../app/.server/real/registry";
@@ -72,7 +72,7 @@ test.describe("체인 기록에서 읽는 풀 값", () => {
     // 시연용 지갑이 50개를 사면 점이 하나 늘고 값이 오른다, 새로 읽는 거래는 그 하나
     const buyer = h.wallets.demo[3];
     await sendIxs(
-      [ensureAtaIx(mint, buyer.publicKey), await P.ixSwap({ shareMint: mint, user: buyer.publicKey, krwToShare: true, exactOut: true, amount: 50, limit: 10_000_000 })],
+      [ensureShareAtaIx(mint, buyer.publicKey), await P.ixSwap({ shareMint: mint, user: buyer.publicKey, krwToShare: true, exactOut: true, amount: 50, limit: 10_000_000 })],
       [buyer],
     );
     const next = await poolHistory(mint, h.krwMint);

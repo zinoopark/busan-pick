@@ -1,5 +1,5 @@
 // 단위 테스트 하네스: 앱의 서버 코드(app/.server/real)를 devnet·Neon 없이, SOL을 쓰지 않고 돌린다.
-//  1) LiteSVM 체인: SPL Token·Token-2022·ATA(기본) + busan_pick + Metaplex Token Metadata
+//  1) LiteSVM 체인: SPL Token·Token-2022·ATA(기본) + 계약 셋(busan_ito·busan_registry·busan_market) + Metaplex Token Metadata
 //     (tests/fixtures/*.so: devnet에 배포된 바이너리를 `pnpm fixtures`로 내려받은 것)
 //  2) RPC 두 개(주·예비)를 connections()에 끼운다(useConnectionsForTests). 프로덕션의 SOLANA_RPC_URL + 공개 devnet 자리
 //  3) PGlite에 앱 스키마를 만들어 getDb()에 끼운다(useDbForTests)
@@ -132,7 +132,9 @@ async function boot(opts: HarnessOptions): Promise<Harness> {
   const chain = LiteSvmChain.create({
     slotMs: opts.slotMs,
     programs: [
-      { programId: P.programId(), path: fixture("busan_pick.so") },
+      { programId: P.programId(), path: fixture("busan_ito.so") },
+      { programId: P.registryProgramId(), path: fixture("busan_registry.so") },
+      { programId: P.marketProgramId(), path: fixture("busan_market.so") },
       { programId: METADATA_PROGRAM_ID, path: fixture("mpl_token_metadata.so") },
     ],
   });

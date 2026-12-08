@@ -329,6 +329,8 @@ export class LiteSvmChain {
   private landedBySig = new Map<string, LandedTx>();
   private landedList: LandedTx[] = [];
   private okByIntent = new Map<string, number>();
+  /** 체인 시계를 앞으로 돌린 만큼(초). restore()가 0으로 되돌린다 */
+  private clockOffsetSecs = 0n;
 
   constructor(svm: LiteSvm, opts: { slotMs?: number } = {}) {
     this.svm = svm;
@@ -382,8 +384,13 @@ export class LiteSvmChain {
   private syncClock() {
     const clock = this.svm.getClock();
     clock.slot = BigInt(this.slot());
-    clock.unixTimestamp = BigInt(Math.floor(Date.now() / 1000));
+    clock.unixTimestamp = BigInt(Math.floor(Date.now() / 1000)) + this.clockOffsetSecs;
     this.svm.setClock(clock);
+  }
+
+  /** 체인 시계(Clock sysvar의 unix 시각)를 secs초 앞으로(기한이 지난 경우를 시험할 때) */
+  warpClock(secs: bigint) {
+    this.clockOffsetSecs += secs;
   }
 
   // ── 계정 ──
@@ -520,6 +527,7 @@ export class LiteSvmChain {
 
   /** snapshot() 때로 되돌린다. 시간(블록 높이)은 계속 흐른다. */
   restore(s: ChainSnapshot) {
+    this.clockOffsetSecs = 0n;
     this.svm = LiteSvm.fromBytes(s.svm);
     this.landedList = [...s.landed];
     this.landedBySig = new Map(s.landed.map((l) => [l.signature, l]));

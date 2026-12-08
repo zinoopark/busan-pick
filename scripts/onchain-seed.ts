@@ -1,4 +1,4 @@
-// pnpm seed shared — 계약으로 공유 가게를 미리 놓아 둔다(PRD 9장).
+// pnpm seed shared — 계약 셋(발행·명부·시장)으로 공유 가게를 미리 놓아 둔다(PRD 9장).
 //  - 본전돼지국밥(가게 직접), 초량밀면(DB증권 대여): ITO 한 바퀴 → 상장 → 값 만들기
 //  - 해운대31cm해물칼국수: 일반 청약 64%에서 멈춤(청약 버튼은 화면에서 막음)
 //  - 씨앗호떡 바스켓: DB증권이 만든 묶음 상품, 기준가 10,000 풀 → 값 만들기
@@ -7,13 +7,21 @@ import { Keypair, type PublicKey } from "@solana/web3.js";
 
 import { tradeToReach } from "../app/.server/real/amm";
 import { explorerTxUrl, sendIxs } from "../app/.server/real/chain/connection";
-import { opsKeypair } from "../app/.server/real/chain/keys";
-import { balances, createMintIxs, ensureAtaIx, mintToIxs } from "../app/.server/real/chain/tokens";
+import { encryptSecret, opsKeypair } from "../app/.server/real/chain/keys";
+import { balances, createShareMintIxs, ensureAtaIx, mintToIxs, shareAta, shareMintToIx } from "../app/.server/real/chain/tokens";
 import { sendUnits } from "../app/.server/real/chain/units";
-import { BUNDLE, SHARED_ITO, SHARED_SHOPS, SHARE_DECIMALS, type SharedShop } from "../app/.server/real/config";
+import { BUNDLE, SHARED_ITO, SHARED_SHOPS, type SharedShop } from "../app/.server/real/config";
 import * as ito from "../app/.server/real/ito";
 import * as P from "../app/.server/real/program";
-import { loadRegistry, pk, saveRegistry, walletKeypair, type ChainRegistry } from "../app/.server/real/registry";
+import {
+  complianceKeypair,
+  loadRegistry,
+  pk,
+  saveRegistry,
+  walletKeypair,
+  type ChainRegistry,
+  type StoredWallet,
+} from "../app/.server/real/registry";
 
 const log = (...a: unknown[]) => console.log(...a);
 
@@ -29,16 +37,19 @@ async function ensureDemoKrw(reg: ChainRegistry) {
 /** 공고를 열고, 우선 기간은 대상 없이 마감한 뒤 시연용 지갑들이 일반 청약(total을 주면 그만큼, 아니면 남은 물량 모두) */
 async function openAndFill(reg: ChainRegistry, shop: SharedShop, lp: PublicKey, total?: number): Promise<PublicKey> {
   const mint = Keypair.generate();
-  const open = await ito.openUnit({
+  const compliance = complianceKeypair(reg);
+  const u = await ito.openUnits({
     mint,
     name: shop.tokenName,
     symbol: shop.symbol,
     shop: pk(reg.wallets.shops[shop.key].address),
     lpProvider: lp,
     terms: SHARED_ITO,
+    compliance,
   });
-  log(`  토큰 ${shop.symbol}·공고`, explorerTxUrl((await sendUnits([open])).get(open.key)!));
-  const fill = await ito.generalFill(mint.publicKey, reg.wallets.demo.map(walletKeypair), { total });
+  log(`  토큰 ${shop.symbol}·공고`, explorerTxUrl((await sendUnits([u.open], { first: u.mint })).get(u.open.key)!));
+  await sendUnits([u.pool, ...(await ito.holdingUnits(mint.publicKey, [lp]))]);
+  const fill = await ito.generalFill(mint.publicKey, reg.wallets.demo.map(walletKeypair), compliance, { total });
   await sendUnits(fill.units, { first: fill.close });
   return mint.publicKey;
 }
@@ -51,12 +62,16 @@ async function moveTo(reg: ChainRegistry, mint: PublicKey, target: number, trade
   const t = tradeToReach(target, r);
   if (t.qty === 0 || Math.abs(before - target) / target < 0.001) return { before, after: before, qty: 0 as number, side: t.side, sig: null };
   const krw = pk(reg.krwMint);
-  const ixs = [ensureAtaIx(mint, trader.publicKey), ensureAtaIx(krw, trader.publicKey)];
+  await sendUnits(await ito.holdingUnits(mint, [trader.publicKey]));
+  const ixs = [ensureAtaIx(krw, trader.publicKey)];
   if (t.side === "sell") {
     const [held] = await balances(trader.publicKey, [mint]);
     if (held < BigInt(t.qty)) {
       if (!canMint) throw new Error(`팔 토큰이 모자랍니다(${held} < ${t.qty})`);
-      ixs.push(...mintToIxs(mint, trader.publicKey, BigInt(t.qty) - held));
+      // 묶음 상품: 민트 권한자(ops)가 찍고 명부에 적는다
+      const more = BigInt(t.qty) - held;
+      ixs.push(shareMintToIx(mint, trader.publicKey, opsKeypair().publicKey, more));
+      ixs.push(await P.ixRecordMint(mint, opsKeypair().publicKey, shareAta(mint, trader.publicKey), Number(more)));
     }
     ixs.push(await P.ixSwap({ shareMint: mint, user: trader.publicKey, krwToShare: false, exactOut: false, amount: t.qty, limit: 0 }));
   } else {
@@ -73,8 +88,11 @@ async function fullIto(reg: ChainRegistry, key: "bonjeon" | "choryang") {
   const shopKp = walletKeypair(reg.wallets.shops[key]);
   const lpKp = shop.liquidity === "lending" ? walletKeypair(reg.wallets.dbsec) : shopKp;
   const mint = await openAndFill(reg, shop, lpKp.publicKey);
-  const round = await ito.settleAll(mint, reg.wallets.demo.map((w) => pk(w.address)));
-  const list = await ito.listUnit(mint, round.ito, { lp: lpKp, shop: shopKp.publicKey, krwMint: pk(reg.krwMint) });
+  const compliance = complianceKeypair(reg);
+  const round = await ito.settleAll(mint, reg.wallets.demo.map((w) => pk(w.address)), compliance);
+  const krwMint = pk(reg.krwMint);
+  await sendUnits(await ito.listPrepUnits(mint, { lp: lpKp.publicKey, shop: shopKp.publicKey, krwMint }));
+  const list = await ito.listUnit(mint, round.ito, { lp: lpKp, shop: shopKp.publicKey, krwMint, compliance });
   const sigs = await sendUnits(round.units, { first: round.close, last: list });
   log("  배정·상장", explorerTxUrl(sigs.get("list")!));
   const m = await moveTo(reg, mint, shop.targetPrice!, walletKeypair(reg.wallets.demo[0]));
@@ -97,12 +115,21 @@ async function hotteok(reg: ChainRegistry) {
   log(`■ ${BUNDLE.name}`);
   const dbsec = walletKeypair(reg.wallets.dbsec);
   const krw = pk(reg.krwMint);
-  const { mint: mintKp, ixs } = await createMintIxs({ name: BUNDLE.tokenName, symbol: BUNDLE.symbol, decimals: SHARE_DECIMALS });
+  const ops = opsKeypair().publicKey;
+  const compliance = complianceKeypair(reg);
+  // 묶음 상품: DB증권이 발행(민트 권한은 ops = DB증권 운영, 배당을 내는 발행사는 DB증권 지갑)
+  const { mint: mintKp, ixs } = await createShareMintIxs({ name: BUNDLE.tokenName, symbol: BUNDLE.symbol, hookProgram: P.registryProgramId() });
   await sendIxs(ixs, [mintKp]);
   const mint = mintKp.publicKey;
+  await sendIxs([await P.ixRegisterSecurity(mint, ops, dbsec.publicKey)]);
+  await sendUnits([await ito.poolUnit(mint, dbsec.publicKey, compliance), ...(await ito.holdingUnits(mint, [dbsec.publicKey]))]);
   const poolShare = 10_000;
-  await sendIxs([...mintToIxs(mint, dbsec.publicKey, BigInt(poolShare)), ...mintToIxs(krw, dbsec.publicKey, BigInt(poolShare * BUNDLE.basePrice))]);
-  log("  DB증권 풀", explorerTxUrl(await sendIxs([await P.ixCreatePool(mint, dbsec.publicKey, poolShare, poolShare * BUNDLE.basePrice)], [dbsec])));
+  await sendIxs([
+    shareMintToIx(mint, dbsec.publicKey, ops, BigInt(poolShare)),
+    await P.ixRecordMint(mint, ops, shareAta(mint, dbsec.publicKey), poolShare),
+    ...mintToIxs(krw, dbsec.publicKey, BigInt(poolShare * BUNDLE.basePrice)),
+  ]);
+  log("  DB증권 풀", explorerTxUrl(await sendIxs([await P.ixSeedLiquidity(mint, dbsec.publicKey, poolShare, poolShare * BUNDLE.basePrice)], [dbsec])));
   const m = await moveTo(reg, mint, BUNDLE.targetPrice, walletKeypair(reg.wallets.demo[1]));
   log(`  값 만들기: ${m.qty}개 매수 → ${Math.round(m.after).toLocaleString()}`);
   reg.shared.hotteok = { mint: mint.toBase58(), pool: P.poolPda(mint).toBase58() };
@@ -135,14 +162,36 @@ export async function resetPrices() {
   }
 }
 
-/** 계약 준비: registry에 프로그램 주소, config 초기화(KRW 민트), 시연용 지갑 KRW. 테스트 하네스도 이것을 쓴다 */
+const newWallet = (): StoredWallet => {
+  const kp = Keypair.generate();
+  return { address: kp.publicKey.toBase58(), enc: encryptSecret(kp) };
+};
+
+/**
+ * 계약 준비: registry에 프로그램 주소와 관리자 키(준법감시·비상용), 세 프로그램 설정, 미리 둔 지갑들의 KYC(명부 투자자),
+ * 시연용 지갑 KRW. 테스트 하네스도 이것을 쓴다.
+ */
 export async function prepareProgram(reg: ChainRegistry) {
-  if (!reg.programId) {
+  if (!reg.programId || !reg.wallets.compliance || !reg.wallets.cold) {
     reg.programId = P.programId().toBase58();
+    reg.registryProgramId = P.registryProgramId().toBase58();
+    reg.marketProgramId = P.marketProgramId().toBase58();
+    reg.wallets.compliance ??= newWallet();
+    reg.wallets.cold ??= newWallet();
     await saveRegistry(reg);
   }
+  const compliance = complianceKeypair(reg);
+  P.setKrwMint(pk(reg.krwMint));
   if (!(await P.configExists())) {
-    log("config 초기화", explorerTxUrl(await sendIxs([await P.ixInitialize(pk(reg.krwMint))])));
+    const ixs = await P.ixsInitialize({ krw: pk(reg.krwMint), compliance: compliance.publicKey, cold: pk(reg.wallets.cold!.address) });
+    log("설정 초기화(발행·명부·시장)", explorerTxUrl(await sendIxs(ixs)));
+  }
+  // KYC: DB증권, 가게, 시연용 지갑(가게 토큰을 갖는 쪽)
+  const investors = [reg.wallets.dbsec, ...Object.values(reg.wallets.shops), ...reg.wallets.demo].map((w) => pk(w.address));
+  const kyc = await ito.kycUnits(investors, compliance);
+  if (kyc.length) {
+    await sendUnits(kyc);
+    log(`KYC 투자자 ${kyc.length}명 등록`);
   }
   await ensureDemoKrw(reg);
 }

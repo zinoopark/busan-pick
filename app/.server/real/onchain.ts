@@ -27,7 +27,9 @@ import { BUNDLE, FEE_PCT, JAEMO, SHARED_ITO, SHARED_SHOPS } from "./config";
 import { getDb, schema } from "./db";
 import { jaemoStage } from "./plan";
 import * as P from "./program";
-import { loadRegistry, pk, type ChainRegistry } from "./registry";
+import { complianceKeypair, loadRegistry, pk, type ChainRegistry } from "./registry";
+import * as ito from "./ito";
+import { sendUnits } from "./chain/units";
 
 type SessionRow = typeof schema.sessions.$inferSelect;
 const { likes, txs } = schema;
@@ -255,6 +257,17 @@ export async function getIto(s: SessionRow, itoId: string): Promise<ItoNotice | 
   };
 }
 
+/**
+ * 가게 토큰을 받으려면: 명부의 투자자(KYC, 준법감시 서명)이고 그 토큰의 보유 계좌가 열려 있어야 한다(양도 제한).
+ * 가입 때 본인확인을 마치면 뒤에서 등록해 두지만, 없으면 여기서 먼저 한 거래로 만든다.
+ */
+async function ensureInvestor(reg: ChainRegistry, mint: PublicKey, owner: PublicKey) {
+  const kyc = await ito.kycUnits([owner], complianceKeypair(reg));
+  if (kyc.length) await sendUnits(kyc);
+  const hold = await ito.holdingUnits(mint, [owner]);
+  if (hold.length) await sendUnits(hold);
+}
+
 export async function subscribe(s: SessionRow, itoId: string, qty: number): Promise<Tx[]> {
   if (itoId !== "jaemo") throw new Error("시연용으로 막아 둔 공고예요.");
   if (!Number.isInteger(qty) || qty <= 0) throw new Error("수량을 1개 이상 넣어 주세요.");
@@ -268,6 +281,7 @@ export async function subscribe(s: SessionRow, itoId: string, qty: number): Prom
   if (BigInt(deposit) > krw) throw new Error(`KRW가 모자라요. 청약에 ${deposit.toLocaleString()}원이 필요해요.`);
   const period = notice.status === "priority" ? "priority" : "general";
   const phase = period === "priority" ? P.PHASE.priority : P.PHASE.general;
+  await ensureInvestor(reg, pk(s.jaemoMint!), tourist.publicKey);
   const sig = await sendIxs([await P.ixSubscribe(pk(s.jaemoMint!), tourist.publicKey, qty, phase)], [tourist]);
   await getDb().insert(txs).values({ sessionId: s.id, kind: "subscribe", label: "청약", signature: sig, meta: { itoId, period, qty, deposit } });
   return [{ signature: sig, label: "청약", explorerUrl: explorerTxUrl(sig) }];
@@ -321,7 +335,8 @@ export async function trade(s: SessionRow, id: string, side: TradeSide, qty: num
     amount: qty,
     limit: side === "buy" ? Math.ceil(q.krw * 1.02) : Math.floor(q.krw * 0.98),
   });
-  const sig = await sendIxs([ensureAtaIx(mint, tourist.publicKey), ensureAtaIx(pk(reg.krwMint), tourist.publicKey), ix], [tourist]);
+  await ensureInvestor(reg, mint, tourist.publicKey);
+  const sig = await sendIxs([ensureAtaIx(pk(reg.krwMint), tourist.publicKey), ix], [tourist]);
   // 같은 풀을 여러 사람이 같이 쓰므로, 낸(받은) 금액은 견적이 아니라 체인에 기록된 실제 금액으로
   const actual = await krwDeltaInTx(sig, tourist.publicKey.toBase58(), reg.krwMint);
   const paid = actual === null ? q.krw : Math.abs(actual);

@@ -8,7 +8,7 @@ import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 import type { DemoState, DemoStep } from "~/lib/types";
 import { awaitSignature, errorText, explorerTxUrl, sleep, withRpc } from "./chain/connection";
-import { ata, ensureAtaIx, mintToIxs } from "./chain/tokens";
+import { ata, ensureAtaIx, ensureShareAtaIx, mintToIxs } from "./chain/tokens";
 import { type IxUnit, type Recorder, sendUnits } from "./chain/units";
 import { JAEMO } from "./config";
 import { getDb, schema } from "./db";
@@ -16,7 +16,7 @@ import * as ito from "./ito";
 import { isEligible } from "./onchain";
 import { EXPECTED, STEP_TEXT, manwon, roleIndexes, type WalletRole } from "./plan";
 import * as P from "./program";
-import { loadRegistry, pk, walletKeypair, type ChainRegistry } from "./registry";
+import { complianceKeypair, loadRegistry, pk, walletKeypair, type ChainRegistry } from "./registry";
 
 type SessionRow = typeof schema.sessions.$inferSelect;
 type Out = { signature: string; label: string };
@@ -248,7 +248,7 @@ async function createJaemo(s: SessionRow, reg: ChainRegistry): Promise<PublicKey
     .returning({ id: sessions.id });
   if (!claimed) return null;
   try {
-    const open = await ito.openUnit({
+    const u = await ito.openUnits({
       key: OPEN_KEY,
       mint,
       name: JAEMO.tokenName,
@@ -256,9 +256,11 @@ async function createJaemo(s: SessionRow, reg: ChainRegistry): Promise<PublicKey
       shop: pk(reg.wallets.shops.jaemo.address),
       lpProvider: pk(reg.wallets.dbsec.address),
       terms: JAEMO,
+      compliance: complianceKeypair(reg),
     });
+    // 토큰(Token-2022, 양도 제한 hook) → 공고(명부에 증권 등록). 풀은 미리 만들기나 셋째 누름에서
     const recorder = stepRecorder(s.id, 1);
-    await sendUnits([open], { recorder });
+    await sendUnits([u.open], { first: u.mint, recorder });
     await recorder.flush();
     return mint.publicKey;
   } catch (e) {
@@ -277,9 +279,16 @@ async function releaseJaemo(sessionId: string, mint: string) {
   await db.delete(stepJobs).where(and(eq(stepJobs.sessionId, sessionId), eq(stepJobs.step, 1), eq(stepJobs.key, OPEN_KEY)));
 }
 
+/** 시장 풀(+ 거래 장소 등록)이 아직 없으면 그 단위 */
+async function poolUnitIfMissing(reg: ChainRegistry, mint: PublicKey): Promise<IxUnit[]> {
+  const [pool] = await withRpc((c) => c.getMultipleAccountsInfo([P.poolPda(mint)], "confirmed"));
+  return pool ? [] : [await ito.poolUnit(mint, pk(reg.wallets.dbsec.address), complianceKeypair(reg), `${OPEN_KEY}:pool`)];
+}
+
 /**
  * 첫 누름을 빠르게: 관광객이 시연용 충전을 하거나 이재모피자에 좋아요를 누르면 응답 뒤에 미리 만들어 둔다.
- * 배정 때 쓸 토큰 계정(관광객, 우선·일반 청약 지갑)도 만들어 두되, 이것은 실패해도 상관없다(배정 때 다시 만든다).
+ * 시장 풀, 관광객의 KYC, 가게 토큰을 받을 보유 계좌(관광객, 시연용 지갑, DB증권)도 만들어 두되,
+ * 이것은 실패해도 상관없다(쓰는 단계에서 다시 만든다).
  */
 export async function prepareJaemo(s: SessionRow): Promise<void> {
   if (s.step !== 0 || s.jaemoMint) return;
@@ -288,12 +297,14 @@ export async function prepareJaemo(s: SessionRow): Promise<void> {
   const mint = await createJaemo(s, reg);
   if (!mint) return;
   console.log(`[demo] prepare ${Date.now() - t}ms ${mint.toBase58()}`);
-  const owners = [pk(s.walletAddress), ...demoWallets(reg, "priority"), ...demoWallets(reg, "general")].map((o) =>
-    o instanceof Keypair ? o.publicKey : o,
-  );
-  await sendUnits(owners.map((o) => ({ key: `ata:${o.toBase58()}`, ixs: [ensureAtaIx(mint, o)] }))).catch((e) =>
-    console.warn("[prepare] 토큰 계정 미리 만들기 실패(배정 때 만든다)", errorText(e).slice(0, 120)),
-  );
+  const tourist = pk(s.walletAddress);
+  try {
+    await sendUnits(await ito.kycUnits([tourist], complianceKeypair(reg)));
+    const owners = [tourist, ...reg.wallets.demo.map((w) => pk(w.address)), pk(reg.wallets.dbsec.address)];
+    await sendUnits([...(await poolUnitIfMissing(reg, mint)), ...(await ito.holdingUnits(mint, owners))]);
+  } catch (e) {
+    console.warn("[prepare] 풀·보유 계좌 미리 만들기 실패(쓰는 단계에서 만든다)", errorText(e).slice(0, 120));
+  }
 }
 
 /** 첫 누름에서 쓸 이재모피자 토큰: 미리 만들어 뒀으면 그것을(만드는 중이면 끝날 때까지 기다림), 아니면 지금 만든다 */
@@ -345,10 +356,12 @@ const step1: StepRun = async (s, reg, stage) => {
     jaemoMintFor(s, reg),
   ]);
   stage.progress("시연용 지갑이 우선 청약하는 중");
+  const compliance = complianceKeypair(reg);
+  const opened = await ito.hasHolding(mint, priority.map((k) => k.publicKey));
   const units: IxUnit[] = [];
-  if (eligible) units.push(await ito.grantUnit(mint, pk(s.walletAddress)));
+  if (eligible) units.push(await ito.grantUnit(mint, pk(s.walletAddress), compliance));
   for (const [i, k] of priority.entries()) {
-    units.push(await ito.subscribeUnit(mint, k, JAEMO.priorityPlan[i], P.PHASE.priority, { grant: true }));
+    units.push(await ito.subscribeUnit(mint, k, JAEMO.priorityPlan[i], P.PHASE.priority, { grant: compliance, holding: !opened[i] }));
   }
   const sigs = await stage.send(units);
   stage.progress("우선 청약 알림을 보내는 중");
@@ -364,7 +377,7 @@ const step2: StepRun = async (s, reg, stage) => {
   const general = demoWallets(reg, "general");
   stage.progress("우선 청약을 마감하고 일반 청약을 여는 중");
   const [fill] = await Promise.all([
-    ito.generalFill(mint, general),
+    ito.generalFill(mint, general, complianceKeypair(reg)),
     topUpKrw(reg, general.map((k) => k.publicKey), BigInt(Math.ceil(JAEMO.offerQty / general.length) * JAEMO.price)),
   ]);
   const sigs = await stage.send(fill.units, { first: fill.close });
@@ -380,13 +393,18 @@ const step3: StepRun = async (s, reg, stage) => {
   const tourist = pk(s.walletAddress);
   const owners = [tourist, ...reg.wallets.demo.map((w) => pk(w.address))];
   stage.progress("청약을 마감하고 배정하는 중");
-  const round = await ito.settleAll(mint, owners);
-  const list = await ito.listUnit(mint, round.ito, {
-    lp: walletKeypair(reg.wallets.dbsec),
-    shop: pk(reg.wallets.shops.jaemo.address),
-    krwMint: pk(reg.krwMint),
-  });
-  const sigs = await stage.send(round.units, {
+  const compliance = complianceKeypair(reg);
+  const lp = walletKeypair(reg.wallets.dbsec);
+  const shop = pk(reg.wallets.shops.jaemo.address);
+  const krwMint = pk(reg.krwMint);
+  const [round, prep, pool] = await Promise.all([
+    ito.settleAll(mint, owners, compliance),
+    ito.listPrepUnits(mint, { lp: lp.publicKey, shop, krwMint }),
+    poolUnitIfMissing(reg, mint),
+  ]);
+  const list = await ito.listUnit(mint, round.ito, { lp, shop, krwMint, compliance });
+  // 상장(last)은 배정과 상장 준비(풀, 공급자의 보유 계좌)가 모두 확인된 뒤에
+  const sigs = await stage.send([...round.units, ...prep, ...pool], {
     first: round.close,
     last: list,
     labels: { rest: "남은 청약금을 돌려주고 대금을 나누는 중" },
@@ -436,11 +454,13 @@ const step4: StepRun = async (s, reg, stage) => {
     topUpKrw(reg, [shop.publicKey], BigInt((JAEMO.offerQty + JAEMO.liquidityQty) * JAEMO.dividendPerToken)),
   ]);
   // 매수(값이 오른다)와 배당 선언(발행량 × 100원을 계약에 넣음)은 서로 기다릴 필요가 없다
+  // 사는 지갑은 가게 토큰 보유 계좌가 있어야 한다(양도 제한: 명부에 열린 KYC 투자자의 계좌로만 토큰이 간다)
+  const opened = await ito.hasHolding(mint, buyers.map((k) => k.publicKey));
   const boosts: IxUnit[] = await Promise.all(
     buyers.map(async (k, i) => ({
       key: `boost:${i}`,
       ixs: [
-        ensureAtaIx(mint, k.publicKey),
+        ...(opened[i] ? [] : [ensureShareAtaIx(mint, k.publicKey), await P.ixOpenHolding(mint, k.publicKey)]),
         await P.ixSwap({ shareMint: mint, user: k.publicKey, krwToShare: true, exactOut: true, amount: JAEMO.boostBuys[i], limit: 50_000_000 }),
       ],
       signers: [k],

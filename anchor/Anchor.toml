@@ -9,10 +9,14 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-busan_pick = "G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg"
+busan_ito = "Hh8b1UqbNRjtiWBLD88m3qEwAJ8fFtvcA8KWAXtCnSfb"
+busan_market = "EU8eC8Upq1NiUVMQ457GFqKp3js3iCF1epUSvDfUEYY3"
+busan_registry = "H6rymgrmm5jtmj4Ao1gqaFDw1Ph935SBU4APFhgpHPUv"
 
 [programs.devnet]
-busan_pick = "G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg"
+busan_ito = "Hh8b1UqbNRjtiWBLD88m3qEwAJ8fFtvcA8KWAXtCnSfb"
+busan_market = "EU8eC8Upq1NiUVMQ457GFqKp3js3iCF1epUSvDfUEYY3"
+busan_registry = "H6rymgrmm5jtmj4Ao1gqaFDw1Ph935SBU4APFhgpHPUv"
 
 [provider]
 cluster = "devnet"

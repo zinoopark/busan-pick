@@ -25,6 +25,7 @@ import { getDb, schema } from "../app/.server/real/db";
 import { searchBusanEateries } from "../app/.server/real/kakao";
 import {
   type ChainRegistry,
+  loadLegacyRegistry,
   loadRegistry,
   pk,
   saveRegistry,
@@ -57,6 +58,15 @@ export async function base() {
   if (sol < 0.5) throw new Error("ops 지갑 SOL이 모자랍니다(0.5 이상). faucet.solana.com");
 
   let reg = await tryLoad();
+  if (!reg) {
+    // 예전 단일 계약 시절의 KRW·USDC·지갑을 그대로 이어 쓴다(관광객 지갑의 잔액이 그대로). 계약 주소와 공유 가게는 새로
+    const legacy = await loadLegacyRegistry().catch(() => null);
+    if (legacy) {
+      reg = { ...legacy, programId: "", registryProgramId: undefined, marketProgramId: undefined, shared: {} };
+      await saveRegistry(reg);
+      console.log("registry: 예전 기록의 KRW·USDC·지갑을 이어 씀");
+    }
+  }
   if (!reg) {
     const usdc = await createMintIxs({ ...TOKEN_META.usdc, decimals: USDC_DECIMALS });
     const krw = await createMintIxs({ ...TOKEN_META.krw, decimals: KRW_DECIMALS });

@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use busan_registry::{Holding, Investor};
 
 use crate::{
     constants::{ESCROW_SEED, SUBSCRIPTION_SEED},
@@ -46,6 +47,18 @@ pub struct Subscribe<'info> {
         bump = ito.escrow_bump,
     )]
     pub escrow: Box<Account<'info, TokenAccount>>,
+    /// 명부의 투자자(KYC): 활성이어야 한다
+    #[account(
+        constraint = investor.wallet == subscriber.key() && investor.active @ BusanPickError::NotKyc,
+    )]
+    pub investor: Box<Account<'info, Investor>>,
+    /// 명부의 보유 계좌: 이 가게 토큰을 받을 계좌가 열려 있고 동결되지 않아야 한다(배정 때 여기로 발행)
+    #[account(
+        constraint = holding.owner == subscriber.key()
+            && holding.mint == ito.share_mint
+            && !holding.frozen @ BusanPickError::NotKyc,
+    )]
+    pub holding: Box<Account<'info, Holding>>,
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }

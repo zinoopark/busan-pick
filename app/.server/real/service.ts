@@ -34,7 +34,9 @@ import { findPlaceImage, kakaoPlaceUrl, searchBusanEateries } from "./kakao";
 import * as demo from "./demo";
 import * as onchain from "./onchain";
 import { jaemoNotices, NOTICE_TEXT } from "./plan";
-import { loadRegistry, pk, walletKeypair } from "./registry";
+import { sendUnits } from "./chain/units";
+import { complianceKeypair, loadRegistry, pk, walletKeypair } from "./registry";
+import * as ito from "./ito";
 
 const { viewers, sessions, places, likes, txs } = schema;
 type SessionRow = typeof sessions.$inferSelect;
@@ -223,6 +225,7 @@ export function createRealService(): BusanPickService {
       const db = getDb();
       await db.update(viewers).set({ verified: true }).where(eq(viewers.id, viewerId));
       const s = await sessionOf(viewerId);
+      kycInBackground(s.walletAddress);
       return { id: viewerId, verified: true, sessionId: s.id, walletAddress: s.walletAddress };
     },
 
@@ -231,6 +234,7 @@ export function createRealService(): BusanPickService {
       const [v] = await db.select().from(viewers).where(eq(viewers.id, viewerId));
       if (!v) throw new Error("참가자가 없습니다");
       const s = await newSession(viewerId);
+      if (v.verified) kycInBackground(s.walletAddress);
       return toViewer(v, s);
     },
 
@@ -466,6 +470,20 @@ export function createRealService(): BusanPickService {
     getDemoState: (viewerId) => sessionOf(viewerId).then((s) => demo.getDemoState(s)),
     advanceDemo: (viewerId) => sessionOf(viewerId).then((s) => demo.advanceDemo(s)),
   };
+}
+
+/**
+ * 본인확인을 마친 지갑을 명부의 투자자(KYC)로 등록한다(준법감시 키 서명, 응답 뒤에).
+ * 가게 토큰은 등록된 투자자끼리만 오간다. 실패해도 청약·매매 때 다시 한다(onchain.ts ensureInvestor).
+ */
+function kycInBackground(walletAddress: string) {
+  waitUntil(
+    (async () => {
+      const reg = await loadRegistry();
+      const units = await ito.kycUnits([pk(walletAddress)], complianceKeypair(reg));
+      if (units.length) await sendUnits(units);
+    })().catch((e) => console.error("[kyc]", e instanceof Error ? e.message : e)),
+  );
 }
 
 /** 첫 [다음 단계로]를 빠르게: 이재모피자 토큰과 공고를 응답 뒤에 미리 만들어 둔다(./demo.ts prepareJaemo) */

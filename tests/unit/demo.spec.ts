@@ -166,12 +166,16 @@ test("B5·B6: 넷째 누름에서 매수 하나가 거절돼도 다른 거래는
   expect(pf.dividends.map((d) => d.amount)).toEqual([EXPECTED.touristDividend]);
   // 배당 금고가 비었으면 모두 한 번씩 받은 것(두 번 받으면 금고가 모자라 실패한다)
   const mint = pk((await sessionOf(v.id)).jaemoMint!);
-  const vault = h.chain.account(P.dividendVault(mint, 1));
+  const vault = h.chain.account(P.dividendVault(mint));
   expect(vault ? vault.data.readBigUInt64LE(64) : 0n).toBe(0n);
 });
 
-test("B2: 미리 만들기에서 토큰 계정 만들기가 실패해도 공고는 그대로 쓰고 첫 누름이 돈다", async () => {
-  const hit = rejectSends((tx) => tx.instructions.length > 0 && tx.instructions.every((ix) => ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID)));
+test("B2: 미리 만들기에서 KYC·보유 계좌 만들기가 실패해도 공고는 그대로 쓰고 첫 누름이 돈다", async () => {
+  const hit = rejectSends(
+    (tx) =>
+      tx.instructions.length > 0 &&
+      tx.instructions.every((ix) => ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID) || ix.programId.equals(P.registryProgramId())),
+  );
   const { svc, v } = await tourist();
   expect(hit.n).toBe(1);
   h.rpc.onCall = undefined;
