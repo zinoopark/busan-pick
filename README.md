@@ -1,5 +1,10 @@
 # 부산픽 (Busan Pick)
 
+[![CI](https://github.com/zinoopark/busan-pick/actions/workflows/ci.yml/badge.svg)](https://github.com/zinoopark/busan-pick/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-8433f2.svg)](LICENSE)
+[![Solana devnet](https://img.shields.io/badge/Solana-devnet-14F195.svg)](https://explorer.solana.com/address/G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg?cluster=devnet)
+[![Live](https://img.shields.io/badge/demo-busanpick.vercel.app-000.svg)](https://busanpick.vercel.app)
+
 > **관광도시 부산의 자산은 관광객과 로컬 맛집이다.**
 
 부산 블록체인 해커톤 2026 · **TRACK 01 Busan RWA** 제출작
@@ -12,6 +17,8 @@
 |---|---|
 | 라이브 데모 | **https://busanpick.vercel.app** (폰 브라우저 권장. PC로 열면 가운데에 폰 화면, 옆에 "폰으로 열기" QR) |
 | 데모 영상 | (제출 때 링크) |
+| 상태 | [`/api/health`](https://busanpick.vercel.app/api/health) — DB·RPC·수수료 지갑 SOL·배포된 커밋 (JSON) |
+| 언어 | 한국어 · English · 日本語 · 繁體中文 (오른쪽 위에서 바꿈) |
 | 네트워크 | Solana **devnet**. 실제 돈과 실제 증권은 오가지 않습니다 |
 | 계약 | [`G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg`](https://explorer.solana.com/address/G7nRYF6PRog5pxZkNc8PtoKCMN9aWmFC1n3uPqqfSMNg?cluster=devnet) (Anchor 1.2.2) |
 
@@ -69,7 +76,7 @@
 | 씨앗호떡 바스켓 | [`EkeSMy4q…C98g`](https://explorer.solana.com/address/EkeSMy4qcuadp177hUWkkrWE7kD3MQN7ijzWqLFbC98g?cluster=devnet) | 같은 메뉴로 이름난 가게 셋을 묶은 상품. DB증권 풀, 기준가 10,000원 |
 | 이재모피자 | 참여자마다 새로 발행 | 시연 회차마다 토큰, 청약 계약, 풀을 새로 만듭니다 |
 
-토큰마다 Metaplex 메타데이터로 이름과 심볼("KRW", "이재모" 등)을 붙였습니다. 탐색기의 토큰 페이지에 이름이 보이고, 계약 IDL을 체인에 올려 두어 거래 페이지에서 계약 호출과 이벤트가 이름으로 풀려 보입니다(예: `Busan Pick: Settle` — requested 20, allocated 20, refund 0).
+토큰마다 Metaplex 메타데이터로 이름과 심볼("KRW", "JAEMO", "BONJEON" 등)을 붙였습니다. 탐색기의 토큰 페이지에 이름이 보이고, 계약 IDL을 체인에 올려 두어 거래 페이지에서 계약 호출과 이벤트가 이름으로 풀려 보입니다(예: `Busan Pick: Settle` — requested 20, allocated 20, refund 0).
 
 ### 계약이 하는 일
 
@@ -81,7 +88,7 @@
 | `advance` | 우선 → 일반(남은 우선 몫은 일반으로, 깎인 몫은 넘기지 않음) → 마감(80% 이상이면 배정, 아니면 취소) |
 | `settle` | 청약 하나를 배정: 넘치면 청약 수량에 비례해 배정하고 토큰 발행(STO), 남은 청약금 환불. 취소면 전액 환불 |
 | `list` | 유동성 몫의 토큰과 대금을 유동성 공급자(대여 방식이면 DB증권)에게, 나머지 대금을 가게에게 |
-| `create_pool` / `swap` | Uniswap V2 방식 x·y=k, 수수료 0.3%는 풀에 쌓여 유동성 공급자의 몫. 정해진 수량 사기(exact out)·팔기(exact in), 슬리피지 한도 |
+| `create_pool` / `swap` | Uniswap V2 방식 x·y=k, 수수료 0.3%는 풀에 쌓여 유동성 공급자의 몫. 정해진 수량 매수(exact out)·매도(exact in), 슬리피지 한도 |
 | `declare_dividend` / `pay_dividend` | 가게가 토큰 1개당 배당 × 발행량의 KRW를 계약에 넣고, 계약이 보유 수량대로 나눠 보냄. 풀에 든 몫은 유동성 공급자에게. 영수증 PDA로 이중 지급을 막음 |
 
 ## 구조
@@ -90,7 +97,9 @@
 flowchart LR
   P[관광객 폰 브라우저] --> A[웹앱: React Router 7 SSR<br/>Vercel]
   A --> D[(Neon Postgres<br/>참가자·회차·좋아요·거래 기록)]
-  A --> K[카카오 로컬 검색<br/>카카오 정적 지도]
+  A --> K[카카오 로컬 검색<br/>이미지 검색·정적 지도]
+  A --> O[OpenAI<br/>AI 모드·A2UI]
+  A -. 부를 때마다 한 줄 .-> L[(api_calls<br/>API 사용 기록)]
   A --> R[Solana devnet RPC<br/>Chainstack]
   R --> C[계약 busan_pick<br/>Anchor 1.2.2]
   R --> T[SPL Token + Metaplex 이름]
@@ -103,9 +112,24 @@ flowchart LR
 - **시연 회차**: 참여자(브라우저)마다 지갑과 이재모피자 ITO 회차가 따로 있습니다. [다음 단계로]는 그 단계의 거래(시연용 지갑 10개의 청약, 배정, 상장, 매수, 배당)를 서버가 병렬로 보내고, 진행 상황을 화면에 보입니다. 중간에 실패하면 다시 눌러 이어서 돌고, 두 번 눌러도 한 번만 돕니다.
 - **같은 거래를 두 번 실행하지 않기**: 거래는 한 번 서명한 바이트만 보냅니다(같은 바이트는 체인이 한 번만 실행). RPC가 막히면 같은 바이트를 다른 RPC로 보내고, 새로 서명하는 것은 블록해시가 만료돼 그 거래가 들어갈 수 없다는 것을 확인한 뒤뿐입니다. [다음 단계로]는 보내기 전에 서명을 적어 두어, 다시 누르면 앞선 시도의 결과부터 확인합니다.
 
+## 엔지니어링
+
+| | 무엇 | 어디 |
+|---|---|---|
+| **AI 모드** | 오른쪽 위 [AI]. 말로 "이재모피자 20개 매수해 줘"라고 하면 OpenAI가 앱의 도구(검색·시세·청약·매수·환전…)를 불러 답하고, 화면은 [A2UI](https://github.com/google/A2UI) 카드로 그린다. 서버가 A2UI를 검사한 뒤 내보내고, 돈이 움직이는 버튼은 사람이 눌러야 실행된다 | `app/.server/ai/agent.ts`, `app/routes/_app.ai.tsx` |
+| **4개 언어** | 한국어 원문이 열쇠(`t("지갑")`), 사전에 영어·일본어·번체 중국어. 검색한 맛집 이름도 옮겨 둔다. 서버가 만드는 글(오류·AI 답)도 고른 언어로 | `app/lib/i18n/` |
+| **번역 빠짐 점검** | 코드의 `t()` 글이 사전에 없거나, 언어 하나가 비었거나, `{변수}`가 어긋나면 단위 테스트와 CI가 실패한다. `pnpm i18n:check`는 DB의 맛집 이름까지 본다 | `scripts/lib/i18n-check.ts` |
+| **API 사용 기록** | OpenAI(입력·캐시·출력·추론 토큰), 카카오, 솔라나 RPC·거래(수수료 lamports)를 부를 때마다 `api_calls`에 한 줄. 요청 미들웨어가 참가자·화면 주소·요청 ID를 붙여 "어느 참가자의 어느 화면이 토큰을 얼마나 썼나"를 끝까지 따라간다. `pnpm usage` | `app/.server/api-log.ts` |
+| **같은 거래 두 번 막기** | 거래는 한 번 서명한 바이트만 다시 보낸다. [다음 단계로]는 서명을 먼저 적어 두고, 다시 누르면 앞선 시도부터 확인한다 | `app/.server/real/chain/` |
+| **중복 동작 막기** | 무언가 보내는 동안 앱 전체의 누름·보내기를 막고 0.35초 뒤 "처리 중이에요" | `app/components/busy-guard.tsx` |
+| **남용 막기** | 비용이 드는 동작을 IP 해시·참가자·전체 기준으로 세고, 수수료 지갑 SOL이 1 아래면 멈춘다 | `app/.server/limits.ts` |
+| **CI** | 푸시마다 타입 검사, 서버 단위 테스트(LiteSVM·PGlite — 네트워크·비밀값 없이), 번역 점검, gitleaks 비밀값 검사 | `.github/workflows/ci.yml` |
+| **보안** | 비밀값은 `.env.local`과 Vercel 환경 변수에만(깃 기록 전체 gitleaks 검사 통과). 관광객 지갑 키는 AES-256-GCM으로 암호화. HSTS·CSP(frame-ancestors)·nosniff 등 응답 헤더. RPC 주소의 키는 기록에 남기지 않는다 | `vercel.json` |
+| **운영** | `/api/health`(공개)와 `pnpm health`(SOL·RPC·DB·멈춘 단계·카카오·값 흔들림·최근 오류) | `app/routes/api.health.ts` |
+
 ## 기술 스택
 
-React Router 7(Vite 8, SSR) · TypeScript · Tailwind CSS 4 · shadcn/ui(Radix) · Vercel · Neon Postgres + Drizzle · Solana devnet · Anchor 1.2.2(Rust) · `@solana/web3.js` · `@solana/spl-token` · Metaplex Token Metadata · 카카오 로컬 API · [TradingView Lightweight Charts™](https://www.tradingview.com/)(마켓의 캔들 차트, Apache-2.0) · Playwright · LiteSVM·PGlite(SOL 없는 서버 테스트)
+React Router 7(Vite 8, SSR) · TypeScript · Tailwind CSS 4 · shadcn/ui(Radix) · Vercel · Neon Postgres + Drizzle · Solana devnet · Anchor 1.2.2(Rust) · `@solana/web3.js` · `@solana/spl-token` · Metaplex Token Metadata · 카카오 로컬·이미지 검색 API · OpenAI(AI 모드) · A2UI · [TradingView Lightweight Charts™](https://www.tradingview.com/)(마켓의 캔들 차트, Apache-2.0) · Playwright · LiteSVM·PGlite(SOL 없는 서버 테스트)
 
 ## 저장소 구조
 
@@ -137,7 +161,7 @@ pnpm health                  # 상태 점검(SOL·RPC·DB·카카오·프로덕�
 pnpm seed reset-prices       # 공유 가게·바스켓 값을 처음 값으로
 ```
 
-필요한 환경 변수: `DATABASE_URL`, `SOLANA_RPC_URL`, `KAKAO_REST_API_KEY`(카카오맵 사용 설정 ON), `WALLET_ENC_KEY`(32바이트 base64), `SESSION_SECRET`, `OPS_SECRET_KEY` 또는 `OPS_KEYPAIR_PATH`(배포·어드민·수수료 지갑).
+필요한 환경 변수: `DATABASE_URL`, `SOLANA_RPC_URL`, `KAKAO_REST_API_KEY`(카카오맵 사용 설정 ON), `WALLET_ENC_KEY`(32바이트 base64), `SESSION_SECRET`, `OPS_SECRET_KEY` 또는 `OPS_KEYPAIR_PATH`(배포·어드민·수수료 지갑), `OPENAI_API_KEY`(AI 모드, 없으면 AI 모드만 꺼짐).
 
 계약: `cd anchor && anchor build && anchor program deploy --no-idl`
 
@@ -151,6 +175,8 @@ PRD 항목마다 테스트가 있습니다. 표는 [`docs/TESTING.md`](docs/TEST
 | `pnpm test:unit` | 안 씀 | 서버 단위 테스트만(네트워크·비밀값 없이, 약 20초) |
 | `pnpm test:sol` | 씀(한 번에 약 0.3 SOL) | 화면으로 시나리오 11단계 전체, 청약 규칙, 마켓 거래, [처음으로], 참여자별 회차 |
 | `pnpm test:all` | 씀 | 위 둘 모두 |
+| `pnpm i18n:check` | 안 씀 | 번역 빠짐(코드 ↔ 사전, DB 맛집 이름) |
+| CI (GitHub Actions) | 안 씀 | 푸시마다 `typecheck` · `test:unit` · `i18n:check` · gitleaks |
 
 - 시나리오 밖 기능(외부 지갑 입금, 80% 미달 취소와 전액 반환, 초과 청약 비례 배정)을 devnet에서 돌린 기록: [`docs/DEVNET_PRD_1_4.md`](docs/DEVNET_PRD_1_4.md)
 - devnet에 배포된 계약은 테스트를 통과한 빌드와 바이트 단위로 같습니다(`solana program dump`로 비교).
@@ -161,5 +187,10 @@ PRD 항목마다 테스트가 있습니다. 표는 [`docs/TESTING.md`](docs/TEST
 - 구글 로그인은 흉내 로그인입니다. 브라우저 쿠키로 참여자를 가립니다.
 - USDC는 이름만 붙인 시험용 토큰이고, KRW도 시험용으로 발행한 토큰입니다.
 - 관광객 지갑의 키를 서버가 보관합니다.
+- 가게 주소는 한국어로만 보입니다(이름·분류는 4개 언어).
 - 공유 가게와 묶음 상품의 풀은 모든 참여자가 같이 쓰므로, 시연이 쌓이면 값이 조금씩 움직입니다.
 - DB증권의 ITO 제안과 가게의 수락, 대여 계약의 조건, 가게 쪽·증권사 쪽 화면은 시연에서 말로 설명합니다.
+
+## 라이선스
+
+[MIT](LICENSE). 가게 이름은 시연을 위해 빌려 썼을 뿐 각 가게와 관계가 없습니다.

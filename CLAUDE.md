@@ -34,6 +34,8 @@
 - `pnpm seed names` — 사전에 없는 맛집의 임시 AI 번역(`places.name_i18n`)을 채운다(새로 검색한 가게는 검색할 때)
 - `pnpm seed reset-prices` — 공유 가게·바스켓 값을 처음 값으로(데모데이 전)
 - `pnpm usage [시간] [참가자 ID]` — 바깥 API 사용 보고(OpenAI 토큰, 카카오 호출, 솔라나 RPC·거래·수수료)를 제공자·주소·참가자별로. 참가자 ID를 주면 부름 하나하나
+- CI(`.github/workflows/ci.yml`): 푸시마다 typecheck·test:unit·i18n:check·gitleaks. 빨갛게 되면 고치고 다시 푸시
+- `GET /api/health` — 공개 상태(DB·RPC·ops SOL·배포 커밋 `BUSANPICK_COMMIT`, deploy.sh가 넘김). CDN에 30초
 - `pnpm health` — 상태 점검: SOL·RPC·DB·멈춘 단계·카카오·프로덕션·공유 가게 값·Vercel 오류(최근 1시간)
 - `pnpm test`(SOL 안 씀) / `pnpm test:unit`(서버 단위 테스트만: LiteSVM·PGlite, 네트워크·.env.local 없이 약 20초) / `pnpm test:sol`(SOL 씀, 약 0.3) / `pnpm test:all` — docs/TESTING.md
 - `pnpm fixtures` — 단위 테스트가 쓰는 계약 바이너리(busan_pick, Metaplex)를 devnet에서 다시 받는다(계약을 다시 배포한 뒤)
@@ -44,6 +46,7 @@
 - `bash scripts/deploy.sh` — Vercel 프로덕션 배포(busanpick.vercel.app). 깃 메타데이터 없이 올린다: 커밋 작성자 이메일을 Vercel이 팀원으로 못 알아보면 빌드가 거절되기 때문.
 
 ## 운영 메모
+- 링크 미리보기(Open Graph)는 `root.tsx`의 SharePreview와 `public/og.png`(1200×630). 응답 보안 헤더는 `vercel.json`(frame-ancestors 'none'이라 다른 사이트의 iframe에 넣을 수 없다).
 - 로컬 서버 코드는 `.env.local`을 `node --env-file`로 읽는다. 서비스 구현은 진짜 하나(Neon + devnet + 카카오)다. SOL 없이 도는 테스트는 체인·DB 자리(`useConnectionsForTests`, `useDbForTests`)에서 바꿔 끼운다.
 - [다음 단계로]의 거래는 명령 단위마다 보내기 전에 서명을 `step_jobs`에 적는다. 다시 누르면 앞선 시도의 서명 결과부터 정리하고 확인된 단위는 건너뛴다. 단위 이름은 `sub:priority:<지갑>`, `settle:general:<지갑>`, `boost:3`, `pay:1:<토큰 계정>`처럼 묶음과 상관없이 정해진다.
 - ops 지갑(배포·어드민·수수료): `D1abZzsPvFzPD9P41FRW6EJsxpHu26aFBfr2cggGaZX2`. 회차 하나에 0.1 SOL 안쪽.

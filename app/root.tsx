@@ -58,6 +58,45 @@ export function shouldRevalidate() {
   return false;
 }
 
+/**
+ * 링크를 카카오톡·슬랙·X 등에 붙였을 때 보이는 미리보기(Open Graph·트위터 카드).
+ * 화면마다의 meta()는 루트 meta()를 덮어쓰므로 여기 Layout에 직접 둔다(모든 화면에 같은 카드).
+ * 미리보기를 긁는 봇은 쿠키가 없어 한국어로 보이므로 문구는 한국어+영어.
+ */
+const SITE = "https://busanpick.vercel.app";
+const SHARE = {
+  title: "부산픽 Busan Pick — 좋아한 부산 맛집, 떠난 뒤에도 내 자산으로",
+  description:
+    "관광객용 스테이블코인 지갑 · 맛집 토큰증권 공모(ITO→STO) · AMM 마켓 · 배당. 솔라나 devnet에서 실제로 돌아가는 부산 블록체인 해커톤 2026 제출작. A stablecoin wallet with restaurant token offerings, an AMM market and dividends on Solana devnet.",
+};
+
+function SharePreview({ origin }: { origin?: string }) {
+  const base = origin && !origin.includes("localhost") ? origin : SITE;
+  const image = `${base}/og.png`;
+  return (
+    <>
+      <meta name="description" content={SHARE.description} />
+      <meta property="og:type" content="website" />
+      <meta property="og:site_name" content="부산픽 Busan Pick" />
+      <meta property="og:url" content={base} />
+      <meta property="og:title" content={SHARE.title} />
+      <meta property="og:description" content={SHARE.description} />
+      <meta property="og:image" content={image} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content="부산픽 Busan Pick — 좋아한 부산 맛집, 떠난 뒤에도 내 자산으로" />
+      <meta property="og:locale" content="ko_KR" />
+      <meta property="og:locale:alternate" content="en_US" />
+      <meta property="og:locale:alternate" content="ja_JP" />
+      <meta property="og:locale:alternate" content="zh_TW" />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={SHARE.title} />
+      <meta name="twitter:description" content={SHARE.description} />
+      <meta name="twitter:image" content={image} />
+    </>
+  );
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const root = useRouteLoaderData("root") as RootLoaderData | undefined;
   const locale: Locale = root?.locale ?? "ko";
@@ -70,6 +109,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
         <meta name="theme-color" content="#ffffff" />
+        <SharePreview origin={root?.origin} />
         <Meta />
         <Links />
       </head>

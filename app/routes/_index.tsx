@@ -15,8 +15,8 @@ import type { Route } from "./+types/_index";
 
 export function meta({}: Route.MetaArgs) {
   return [
+    // 설명·미리보기 카드(Open Graph)는 root.tsx의 SharePreview가 모든 화면에 붙인다
     { title: "부산픽 Busan Pick" },
-    { name: "description", content: "부산 여행 지갑과 맛집 토큰 투자" },
   ];
 }
 
