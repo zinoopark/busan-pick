@@ -88,6 +88,7 @@ export const places = pgTable("places", {
   lat: doublePrecision("lat").notNull(),
   lng: doublePrecision("lng").notNull(),
   placeUrl: text("place_url"),
+  imageUrl: text("image_url"), // 카카오 이미지 검색 썸네일. ""이면 찾아봤지만 없음, null이면 아직 안 찾음
   baseLikes: integer("base_likes").notNull().default(0), // 시드: 다른 관광객의 좋아요
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

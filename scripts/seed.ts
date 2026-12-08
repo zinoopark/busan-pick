@@ -143,17 +143,36 @@ async function seedPlaces() {
   }
 }
 
+/** places 표의 가게 중 사진을 아직 안 찾은 곳(image_url이 null)을 카카오 이미지 검색으로 채운다. */
+async function seedImages() {
+  const { isNull } = await import("drizzle-orm");
+  const { fillPlaceImages } = await import("../app/.server/real/service");
+  const db = getDb();
+  const rows = await db.select().from(schema.places).where(isNull(schema.places.imageUrl));
+  console.log("사진 찾을 가게", rows.length, "곳");
+  let ok = 0;
+  for (const group of chunk(rows, 8)) {
+    const done = await fillPlaceImages(group);
+    for (const r of done) {
+      if (r.imageUrl) ok++;
+      console.log(r.imageUrl ? "✓" : r.imageUrl === "" ? "· 없음" : "⚠ 실패", r.name);
+    }
+  }
+  console.log("사진", ok, "곳 채움");
+}
+
 // 테스트 하네스(tests/support/harness.ts)가 base()를 가져다 쓰므로, 명령은 이 파일을 직접 돌릴 때만
 const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 const cmd = isMain ? process.argv[2] : "";
 const run = {
   base,
   places: seedPlaces,
+  images: seedImages,
   shared: async () => (await import("./onchain-seed")).shared(),
   "reset-prices": async () => (await import("./onchain-seed")).resetPrices(),
 }[cmd ?? ""];
 if (isMain && !run) {
-  console.log("사용법: pnpm seed <base|places|shared|reset-prices>");
+  console.log("사용법: pnpm seed <base|places|images|shared|reset-prices>");
   process.exit(1);
 }
 if (isMain)

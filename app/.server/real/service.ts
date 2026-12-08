@@ -27,7 +27,7 @@ import {
   USDC_DECIMALS,
 } from "./config";
 import { getDb, schema } from "./db";
-import { kakaoPlaceUrl, searchBusanEateries } from "./kakao";
+import { findPlaceImage, kakaoPlaceUrl, searchBusanEateries } from "./kakao";
 import * as demo from "./demo";
 import * as onchain from "./onchain";
 import { jaemoNotices, NOTICE_TEXT } from "./plan";
@@ -127,6 +127,24 @@ async function myLikes(sessionId: string, placeIds: string[]): Promise<Set<strin
   return new Set(rows.map((r) => r.placeId));
 }
 
+/** 사진을 아직 안 찾은 가게(image_url이 null)의 사진을 찾아 적고, 적은 값을 넣은 행을 돌려준다. */
+export async function fillPlaceImages(rows: (typeof places.$inferSelect)[]) {
+  const todo = rows.filter((r) => r.imageUrl === null);
+  if (todo.length === 0) return rows;
+  const found = await Promise.all(todo.map((r) => findPlaceImage(r.name, r.category)));
+  const db = getDb();
+  const got = new Map<string, string>();
+  await Promise.all(
+    todo.map((r, i) => {
+      const url = found[i];
+      if (url === null) return; // 실패: 다음에 다시
+      got.set(r.id, url);
+      return db.update(places).set({ imageUrl: url }).where(eq(places.id, r.id));
+    }),
+  );
+  return rows.map((r) => (got.has(r.id) ? { ...r, imageUrl: got.get(r.id)! } : r));
+}
+
 async function summarize(
   s: SessionRow,
   rows: (typeof places.$inferSelect)[],
@@ -146,6 +164,7 @@ async function summarize(
       name: r.name,
       category: r.category,
       address: r.roadAddress || r.address,
+      imageUrl: r.imageUrl || undefined,
       likes: likesN,
       liked,
       stage: null,
@@ -339,7 +358,9 @@ export function createRealService(): BusanPickService {
             placeUrl: sql`excluded.place_url`,
           },
         });
-      const rows = await db.select().from(places).where(inArray(places.id, found.map((p) => p.id)));
+      const rows = await fillPlaceImages(
+        await db.select().from(places).where(inArray(places.id, found.map((p) => p.id))),
+      );
       const byId = new Map(rows.map((r) => [r.id, r]));
       return summarize(s, found.map((p) => byId.get(p.id)!).filter(Boolean));
     },

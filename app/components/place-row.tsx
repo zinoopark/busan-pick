@@ -9,6 +9,7 @@ import {
   Wheat,
   type LucideIcon,
 } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import type { PlaceSummary } from "~/lib/types";
@@ -28,8 +29,32 @@ function iconFor(category: string): LucideIcon {
   return UtensilsCrossed;
 }
 
-export function PlaceThumb({ category, className }: { category: string; className?: string }) {
+export function PlaceThumb({
+  category,
+  src,
+  className,
+}: {
+  category: string;
+  /** 가게 사진. 없거나 못 불러오면 분류 그림 */
+  src?: string;
+  className?: string;
+}) {
   const Icon = iconFor(category);
+  const [broken, setBroken] = useState(false);
+  if (src && !broken) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+        className={cn("size-11 shrink-0 rounded-xl bg-surface object-cover", className)}
+      />
+    );
+  }
   return (
     <span
       aria-hidden
@@ -70,14 +95,14 @@ export function PlaceRow({
       {rank !== undefined && (
         <span
           className={cn(
-            "num w-5 shrink-0 text-center text-[16px] font-bold",
+            "num w-6 shrink-0 text-center text-[16px] font-bold whitespace-nowrap",
             rank <= 3 ? "text-brand" : "text-muted-foreground",
           )}
         >
           {rank}
         </span>
       )}
-      <PlaceThumb category={place.category} />
+      <PlaceThumb category={place.category} src={place.imageUrl} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-semibold">{t(place.name)}</p>
         <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] text-muted-foreground">

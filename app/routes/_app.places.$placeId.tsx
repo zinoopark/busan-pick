@@ -9,6 +9,7 @@ import { CTAButton } from "~/components/buttons";
 import { formatInt, formatKRW } from "~/components/format";
 import { PriceChange } from "~/components/money";
 import { EmptyState, Page, Section } from "~/components/page";
+import { PlaceThumb } from "~/components/place-row";
 import { StageSteps } from "~/components/status";
 import { useT } from "~/lib/i18n";
 import type { ActionResult, PlaceDetail } from "~/lib/types";
@@ -71,7 +72,9 @@ export default function PlacePage({ loaderData }: Route.ComponentProps) {
           </a>
         </div>
 
-        <div>
+        <div className="flex items-start gap-3">
+          <PlaceThumb category={place.category} src={place.imageUrl} className="size-14 rounded-2xl" />
+          <div className="min-w-0 flex-1">
           <h2 className="text-[24px] leading-tight font-bold tracking-tight">{t(place.name)}</h2>
           <p className="mt-1.5 flex items-start gap-1 text-[14px] text-muted-foreground">
             <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -79,6 +82,7 @@ export default function PlacePage({ loaderData }: Route.ComponentProps) {
               {t(place.category)} · {place.roadAddress ?? place.address}
             </span>
           </p>
+          </div>
         </div>
 
         <LikeRow place={place} />

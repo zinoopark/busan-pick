@@ -83,6 +83,7 @@ export type PlaceSummary = {
   name: string; // 카카오맵 표기 그대로
   category: string; // 예: "피자"
   address: string;
+  imageUrl?: string; // 가게 사진 썸네일(카카오 이미지 검색)
   likes: number;
   liked: boolean;
   stage: ItoStage | null; // 앱의 ITO 대상이 아니면 null(좋아요만)

@@ -81,3 +81,26 @@ export async function searchBusanEateries(query: string, maxPages = 2): Promise<
 export function kakaoPlaceUrl(placeId: string) {
   return `https://place.map.kakao.com/${placeId}`;
 }
+
+/**
+ * 가게 사진 하나: 카카오(다음) 이미지 검색의 첫 결과 썸네일(130×130, 카카오 CDN).
+ * 없으면 "". 실패하면 null(다음에 다시 찾는다).
+ */
+export async function findPlaceImage(name: string, category: string, timeoutMs = 2500): Promise<string | null> {
+  const url = new URL("https://dapi.kakao.com/v2/search/image");
+  // 분류를 붙이면 가게 앞 거리·전단지보다 음식 사진이 먼저 나온다
+  url.searchParams.set("query", name.includes(category) ? name : `${name} ${category}`.trim());
+  url.searchParams.set("size", "3");
+  try {
+    const res = await fetch(url, {
+      headers: { Authorization: `KakaoAK ${apiKey()}` },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { documents: { thumbnail_url: string }[] };
+    const hit = body.documents.find((d) => d.thumbnail_url?.startsWith("https://"));
+    return hit?.thumbnail_url ?? "";
+  } catch {
+    return null;
+  }
+}
