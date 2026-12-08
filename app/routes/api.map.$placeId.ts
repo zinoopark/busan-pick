@@ -2,6 +2,8 @@
 // 키는 헤더로만 보내고, CDN이 가게마다 캐시해서 하루 무료 한도(1,000건)에 닿지 않게 한다.
 import { eq } from "drizzle-orm";
 
+import { trackedFetch } from "~/.server/api-log";
+
 import type { Route } from "./+types/api.map.$placeId";
 
 export async function loader({ params }: Route.LoaderArgs) {
@@ -23,7 +25,12 @@ export async function loader({ params }: Route.LoaderArgs) {
   url.searchParams.set("format", "png");
   url.searchParams.set("markers", `location:${place.lng},${place.lat}`);
 
-  const res = await fetch(url, { headers: { Authorization: `KakaoAK ${key}` } });
+  const res = await trackedFetch(url, { headers: { Authorization: `KakaoAK ${key}` } }, {
+    provider: "kakao",
+    op: "maps.static",
+    units: 1,
+    detail: { placeId: params.placeId },
+  });
   if (!res.ok) {
     console.error("[map]", res.status, await res.text());
     return new Response("map error", { status: 502 });

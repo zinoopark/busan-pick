@@ -144,3 +144,10 @@
   - 돈이 움직이는 일(충전·환전·결제·좋아요·청약·매매)은 모델이 하지 않는다. 모델은 확인 카드에 정해진 이름의 버튼만 두고, 사람이 눌러야 서버가 실행한다(`app/.server/ai/agent.ts` ACTIONS). [다음 단계로]는 AI가 하지 않고 "시연" 버튼으로.
   - 남용 막기: `ai` 한도(IP 300·참가자 80·전체 2,000회/시간).
   - 대화는 브라우저 sessionStorage에 두고, 서버에는 최근 12개 요약만 보낸다.
+
+## 바깥 API 사용 기록 (2026-12-08)
+- 바깥 API를 부를 때마다 Neon의 `api_calls` 표에 한 줄을 남긴다(`app/.server/api-log.ts`). 빠짐없이: OpenAI(모델, 입력·캐시·출력·추론 토큰, OpenAI 요청 ID, 대화 turn과 몇 번째 부름인지, 부른 도구, 사용자 입력 앞 300자), 카카오(키워드 검색, 이미지 검색, 정적 지도), 솔라나(RPC 메서드 하나하나와 RPC 호스트, 보낸 거래의 서명·수수료 lamports).
+- 누가·어디서: root.tsx의 미들웨어(`future.v8_middleware`)가 요청마다 참가자 ID, 주소(`POST /api/ai`), Vercel 요청 ID를 붙인다. 스크립트는 `script:<이름>`.
+- 기록이 실패해도 원래 일은 막지 않는다. 대신 Vercel 로그에 같은 줄을 `[api-log]`로 찍는다. Vercel에서는 waitUntil로 응답 뒤에 쓴다.
+- 보기: `pnpm usage [시간] [참가자 ID]`. 끄기(테스트 등): `BUSANPICK_API_LOG=off`.
+- RPC 키가 든 Chainstack 주소는 남기지 않고 호스트만 남긴다.

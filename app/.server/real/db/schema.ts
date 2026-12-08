@@ -134,3 +134,31 @@ export const registry = pgTable("registry", {
   value: jsonb("value").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** 바깥 API 사용 기록(app/.server/api-log.ts). 부를 때마다 한 줄. 보기: pnpm usage */
+export const apiCalls = pgTable(
+  "api_calls",
+  {
+    id: serial("id").primaryKey(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    provider: text("provider").notNull(), // openai | kakao | solana
+    op: text("op").notNull(), // chat.completions, local.keyword, image.search, maps.static, rpc, tx
+    viewerId: text("viewer_id"),
+    route: text("route"), // 요청한 주소(POST /api/ai) 또는 script:seed
+    requestId: text("request_id"),
+    status: integer("status"),
+    ok: boolean("ok").notNull(),
+    ms: integer("ms"),
+    model: text("model"),
+    inputTokens: integer("input_tokens"),
+    cachedTokens: integer("cached_tokens"),
+    outputTokens: integer("output_tokens"),
+    reasoningTokens: integer("reasoning_tokens"),
+    totalTokens: integer("total_tokens"),
+    units: integer("units"),
+    lamports: bigint("lamports", { mode: "number" }),
+    signature: text("signature"),
+    detail: jsonb("detail").$type<Record<string, unknown>>(),
+  },
+  (t) => [index("api_calls_at_idx").on(t.at), index("api_calls_viewer_idx").on(t.viewerId)],
+);

@@ -1,6 +1,7 @@
 // AI 모드 모델 비교: 같은 요청을 모델마다 보내 A2UI가 한 번에 맞는지, 토큰, 시간을 잰다(OpenAI 비용 조금, SOL 안 씀).
 //   AI_BENCH=1 node --env-file=.env.local --import tsx scripts/bench-ai.ts gpt-4.1-mini gpt-5.4-mini
 import { runAi, usage, type ChatTurn } from "../app/.server/ai/agent";
+import { flushApiLog } from "../app/.server/api-log";
 import { getService } from "../app/.server/service";
 
 const models = process.argv.slice(2);
@@ -32,4 +33,5 @@ for (const model of models) {
     }
   }
 }
+await flushApiLog();
 process.exit(0);

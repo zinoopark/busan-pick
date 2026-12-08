@@ -11,6 +11,7 @@
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc",
     "seed": "node --env-file=.env.local --import tsx scripts/seed.ts",
+    "usage": "node --env-file=.env.local --import tsx scripts/usage.ts",
     "db:push": "drizzle-kit push",
     "e2e": "node --env-file=.env.local --import tsx scripts/e2e.ts",
     "prd-cases": "node --env-file=.env.local --import tsx scripts/prd-cases.ts",

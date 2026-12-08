@@ -24,21 +24,38 @@ export const STAGE_LABEL: Record<ItoStage, string> = {
   trading: "마켓에서 거래 중",
 };
 
+/** 목록 줄의 이름 옆 작은 배지용 짧은 글 */
+const STAGE_SHORT_LABEL: Record<ItoStage, string> = {
+  collecting: "좋아요 모집",
+  subscribing: "청약 진행 중",
+  trading: "거래 중",
+};
+
 /** 가게의 ITO 단계(PRD 5.3). stage가 null이면 아무것도 그리지 않는다. */
-export function StageChip({ stage, className }: { stage: ItoStage | null; className?: string }) {
+export function StageChip({
+  stage,
+  size = "md",
+  className,
+}: {
+  stage: ItoStage | null;
+  /** sm: 목록 줄의 이름 옆에 붙이는 작은 배지 */
+  size?: "md" | "sm";
+  className?: string;
+}) {
   const { t } = useT();
   if (!stage) return null;
   return (
     <span
       className={cn(
         chipBase,
+        size === "sm" && "h-5 shrink-0 px-1.5 text-[11px]",
         stage === "collecting" && "bg-muted text-muted-foreground",
         stage === "subscribing" && "bg-brand-soft text-brand-strong",
         stage === "trading" && "bg-brand text-brand-foreground",
         className,
       )}
     >
-      {t(STAGE_LABEL[stage])}
+      {t((size === "sm" ? STAGE_SHORT_LABEL : STAGE_LABEL)[stage])}
     </span>
   );
 }

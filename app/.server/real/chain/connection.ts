@@ -11,6 +11,7 @@ import {
 import bs58 from "bs58";
 import { createHash } from "node:crypto";
 
+import { logApi, rpcFetch } from "../../api-log";
 import { opsKeypair } from "./keys";
 
 const PUBLIC_DEVNET = "https://api.devnet.solana.com";
@@ -23,7 +24,7 @@ function connections(): Connection[] {
       (u): u is string => !!u && u.length > 0,
     );
     conns = [...new Set(urls)].map(
-      (u) => new Connection(u, { commitment: "confirmed", disableRetryOnRateLimit: true }),
+      (u) => new Connection(u, { commitment: "confirmed", disableRetryOnRateLimit: true, fetch: rpcFetch(u) }),
     );
   }
   return conns;
@@ -108,6 +109,48 @@ export async function sendIxs(
   signers: Keypair[] = [],
   opts: SendOpts = {},
 ): Promise<string> {
+  const t0 = performance.now();
+  const programs = [...new Set(ixs.map((ix) => ix.programId.toBase58()))];
+  let lastSignature: string | null = null;
+  let sigCount = 0;
+  try {
+    const signature = await sendIxsInner(ixs, signers, opts, (sig, n) => {
+      lastSignature = sig;
+      sigCount = n;
+    });
+    // 기본 수수료: 서명 하나에 5,000 lamports(우선 수수료는 쓰지 않는다). 낸 지갑은 ops
+    logApi({
+      provider: "solana",
+      op: "tx",
+      ok: true,
+      ms: performance.now() - t0,
+      units: sigCount,
+      lamports: sigCount * 5000,
+      signature,
+      detail: { instructions: ixs.length, programs },
+    });
+    return signature;
+  } catch (e) {
+    logApi({
+      provider: "solana",
+      op: "tx",
+      ok: false,
+      ms: performance.now() - t0,
+      units: sigCount || null,
+      signature: lastSignature,
+      // 체인에서 실패한 거래도 수수료는 냈을 수 있다: 서명으로 탐색기에서 확인
+      detail: { instructions: ixs.length, programs, error: e instanceof Error ? e.message.slice(0, 300) : String(e) },
+    });
+    throw e;
+  }
+}
+
+async function sendIxsInner(
+  ixs: TransactionInstruction[],
+  signers: Keypair[],
+  opts: SendOpts,
+  onSigned: (signature: string, signatures: number) => void,
+): Promise<string> {
   const ops = opsKeypair();
   const keys = [...new Map([ops, ...signers].map((k) => [k.publicKey.toBase58(), k])).values()];
   const build = (b: { blockhash: string; lastValidBlockHeight: number }) => {
@@ -128,6 +171,7 @@ export async function sendIxs(
     tx.sign(...keys);
     const raw = tx.serialize();
     const signature = bs58.encode(tx.signature!);
+    onSigned(signature, keys.length);
     await opts.beforeSend?.({ signature, lastValidBlockHeight: bh.lastValidBlockHeight });
     const sent = await broadcast(raw, true, false);
     // 처음 보낸 바이트를 이미 처리했다는 것은 똑같은 거래가 앞서 있었다는 뜻이다(다른 서버 인스턴스 등) → 다른 블록해시로 다시

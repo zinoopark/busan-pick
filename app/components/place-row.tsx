@@ -104,7 +104,10 @@ export function PlaceRow({
       )}
       <PlaceThumb category={place.category} src={place.imageUrl} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-semibold">{t(place.name)}</p>
+        <p className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[15px] font-semibold">{t(place.name)}</span>
+          {place.stage && <StageChip stage={place.stage} size="sm" />}
+        </p>
         <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] text-muted-foreground">
           <span>{t(place.category)}</span>
           <span aria-hidden>·</span>
@@ -116,7 +119,6 @@ export function PlaceRow({
           />
           <span className="num">{formatInt(place.likes)}</span>
         </p>
-        {place.stage && <StageChip stage={place.stage} className="mt-1.5" />}
       </div>
       {place.stage === "trading" && place.price !== undefined && (
         <div className="flex shrink-0 flex-col items-end gap-0.5">

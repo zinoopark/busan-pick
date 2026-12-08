@@ -20,6 +20,7 @@ import {
   TOKEN_META,
   USDC_DECIMALS,
 } from "../app/.server/real/config";
+import { flushApiLog } from "../app/.server/api-log";
 import { getDb, schema } from "../app/.server/real/db";
 import { searchBusanEateries } from "../app/.server/real/kakao";
 import {
@@ -177,6 +178,7 @@ if (isMain && !run) {
 }
 if (isMain)
   run!()
+    .then(flushApiLog)
     .then(() => process.exit(0))
     .catch((e) => {
       console.error(e);

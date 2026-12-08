@@ -4,6 +4,8 @@
 // 돈이 움직이는 일(충전·환전·결제·좋아요·청약·매매)은 모델이 직접 하지 않는다. 모델은 확인 카드에
 // 정해진 이름의 버튼(ACTIONS)만 둘 수 있고, 사람이 그 버튼을 눌러야 서버가 이 파일의 runAction으로 실행한다.
 // 그 결과를 모델에 넘겨 결과 화면을 그리게 한다.
+import { randomUUID } from "node:crypto";
+import { logApi } from "../api-log";
 import { MessageProcessor } from "@a2ui/web_core";
 import { basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
 
@@ -328,11 +330,26 @@ type OaMessage =
   | { role: "tool"; tool_call_id: string; content: string };
 type OaToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 
-async function chat(messages: OaMessage[]): Promise<{ content: string | null; tool_calls?: OaToolCall[] }> {
+/** 한 번의 대화(turn) 안에서 몇 번째 부름인지, 무엇 때문인지: 사용 기록에 남긴다 */
+type ChatMeta = { turnId: string; round: number; input: Record<string, unknown>; locale: Locale };
+
+async function chat(
+  messages: OaMessage[],
+  meta: ChatMeta,
+): Promise<{ content: string | null; tool_calls?: OaToolCall[] }> {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new AiError("no-key");
   const model = aiModel();
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const t0 = performance.now();
+  const logBase = {
+    provider: "openai" as const,
+    op: "chat.completions",
+    model,
+    detail: { ...meta, messages: messages.length },
+  };
+  let res: Response;
+  try {
+    res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -351,18 +368,51 @@ async function chat(messages: OaMessage[]): Promise<{ content: string | null; to
       parallel_tool_calls: true,
     }),
     signal: AbortSignal.timeout(45_000),
-  });
+    });
+  } catch (e) {
+    logApi({ ...logBase, ok: false, ms: performance.now() - t0, detail: { ...logBase.detail, error: e instanceof Error ? e.message : String(e) } });
+    throw new AiError("upstream");
+  }
+  const requestId = res.headers.get("x-request-id");
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.error(`[ai] OpenAI ${res.status}: ${body.slice(0, 500)}`);
+    logApi({ ...logBase, ok: false, status: res.status, ms: performance.now() - t0, detail: { ...logBase.detail, requestId, error: body.slice(0, 500) } });
     throw new AiError("upstream");
   }
   const json = (await res.json()) as {
-    choices: { message: { content: string | null; tool_calls?: OaToolCall[] } }[];
-    usage?: { prompt_tokens: number; completion_tokens: number };
+    id?: string;
+    choices: { finish_reason?: string; message: { content: string | null; tool_calls?: OaToolCall[] } }[];
+    usage?: {
+      prompt_tokens: number;
+      completion_tokens: number;
+      total_tokens?: number;
+      prompt_tokens_details?: { cached_tokens?: number };
+      completion_tokens_details?: { reasoning_tokens?: number };
+    };
   };
-  if (json.usage && process.env.AI_BENCH) usage.push(json.usage);
-  return json.choices[0].message;
+  const u = json.usage;
+  const message = json.choices[0].message;
+  logApi({
+    ...logBase,
+    ok: true,
+    status: res.status,
+    ms: performance.now() - t0,
+    inputTokens: u?.prompt_tokens ?? null,
+    cachedTokens: u?.prompt_tokens_details?.cached_tokens ?? null,
+    outputTokens: u?.completion_tokens ?? null,
+    reasoningTokens: u?.completion_tokens_details?.reasoning_tokens ?? null,
+    totalTokens: u?.total_tokens ?? (u ? u.prompt_tokens + u.completion_tokens : null),
+    detail: {
+      ...logBase.detail,
+      requestId,
+      completionId: json.id,
+      finish: json.choices[0].finish_reason,
+      tools: (message.tool_calls ?? []).map((c) => c.function.name),
+    },
+  });
+  if (u && process.env.AI_BENCH) usage.push(u);
+  return message;
 }
 
 export const DEFAULT_MODEL = "gpt-6-luna";
@@ -437,8 +487,16 @@ export async function runAi(opts: {
     },
   ];
 
+  const meta = {
+    turnId: randomUUID(),
+    locale,
+    input:
+      input.type === "text"
+        ? { type: "text", text: input.text.slice(0, 300) }
+        : { type: "action", name: input.name },
+  };
   for (let round = 0; round < 7; round++) {
-    const msg = await chat(messages);
+    const msg = await chat(messages, { ...meta, round });
     const calls = msg.tool_calls ?? [];
     messages.push({ role: "assistant", content: msg.content ?? null, tool_calls: calls.length ? calls : undefined });
     if (!calls.length) {

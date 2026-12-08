@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { and, count, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
+import { flushApiLog } from "../app/.server/api-log";
 import { opsKeypair } from "../app/.server/real/chain/keys";
 import { BUNDLE, SHARED_SHOPS } from "../app/.server/real/config";
 import { getDb, schema } from "../app/.server/real/db";
@@ -138,6 +139,7 @@ async function main() {
   for (const r of rows) console.log(`${r.mark} ${r.item.padEnd(14)} ${r.detail}`);
   const bad = rows.filter((r) => r.mark === "❌").length;
   console.log(bad ? `\n❌ ${bad}건 — 위를 확인하세요` : "\n이상 없음");
+  await flushApiLog();
   process.exit(bad ? 1 : 0);
 }
 

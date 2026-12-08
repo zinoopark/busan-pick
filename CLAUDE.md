@@ -14,6 +14,7 @@
     - `real/ito.ts` ITO 진행(공고~배당, 명령 단위를 돌려줌) / `real/demo.ts` [다음 단계로] 단계 실행기와 단계 1~4
     - `real/plan.ts` 시연 계획(지갑 역할, 기대값, 화면 문구, 단계마다 이재모피자 보기) / `real/amm.ts` AMM 식 / `real/config.ts` 시연 숫자 원본
     - `real/onchain.ts` 화면 쪽 ITO·마켓·내 자산 / `real/service.ts` 화면이 부르는 서비스(`../service.ts`의 BusanPickService)
+    - `api-log.ts` 바깥 API 사용 기록: OpenAI·카카오·솔라나를 부를 때마다 `api_calls` 표에 한 줄(참가자·주소는 root.tsx 미들웨어가 붙인다)
     - `ai/agent.ts` AI 모드: OpenAI 도구 호출 + A2UI 화면 검사 + 돈이 움직이는 버튼 실행(`routes/api.ai.ts`, 화면 `routes/_app.ai.tsx`)
   - `app/lib/i18n/` — 다국어(ko·en·ja·zh-TW). 한국어 원문이 열쇠: `const { t } = useT(); t("지갑")`. 사전은 `dict/`
 - `anchor/` — Anchor 1.2.2 프로그램 `busan_pick`(ITO 에스크로, STO, AMM, 배당). IDL 사본은 `anchor/idl/`.
@@ -30,6 +31,7 @@
 - `pnpm seed <base|places|shared>` — devnet과 DB에 미리 놓아 둘 것(다시 돌려도 있는 것은 건너뜀)
 - `pnpm seed images` — 사진을 아직 안 찾은 맛집(`places.image_url`이 null)을 카카오 이미지 검색 썸네일로 채운다(새로 검색한 가게는 검색할 때 채운다)
 - `pnpm seed reset-prices` — 공유 가게·바스켓 값을 처음 값으로(데모데이 전)
+- `pnpm usage [시간] [참가자 ID]` — 바깥 API 사용 보고(OpenAI 토큰, 카카오 호출, 솔라나 RPC·거래·수수료)를 제공자·주소·참가자별로. 참가자 ID를 주면 부름 하나하나
 - `pnpm health` — 상태 점검: SOL·RPC·DB·멈춘 단계·카카오·프로덕션·공유 가게 값·Vercel 오류(최근 1시간)
 - `pnpm test`(SOL 안 씀) / `pnpm test:unit`(서버 단위 테스트만: LiteSVM·PGlite, 네트워크·.env.local 없이 약 20초) / `pnpm test:sol`(SOL 씀, 약 0.3) / `pnpm test:all` — docs/TESTING.md
 - `pnpm fixtures` — 단위 테스트가 쓰는 계약 바이너리(busan_pick, Metaplex)를 devnet에서 다시 받는다(계약을 다시 배포한 뒤)

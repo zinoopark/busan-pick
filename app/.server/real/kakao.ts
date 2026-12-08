@@ -1,6 +1,8 @@
 // 카카오 로컬 키워드 검색. 부산 사각형 + 주소 "부산" 접두로 거른다(docs/DECISIONS.md "데이터").
 // 카카오에는 장소 ID로 한 곳을 읽는 API가 없어서, 검색 결과를 places 표에 넣어 두고 가게 화면은 거기서 읽는다.
 
+import { trackedFetch } from "../api-log";
+
 const BUSAN_RECT = "128.75,34.95,129.32,35.40";
 
 export type KakaoPlace = {
@@ -67,7 +69,12 @@ export async function searchBusanEateries(query: string, maxPages = 2): Promise<
     url.searchParams.set("rect", BUSAN_RECT);
     url.searchParams.set("page", String(page));
     url.searchParams.set("size", "15");
-    const res = await fetch(url, { headers: { Authorization: `KakaoAK ${apiKey()}` } });
+    const res = await trackedFetch(url, { headers: { Authorization: `KakaoAK ${apiKey()}` } }, {
+      provider: "kakao",
+      op: "local.keyword",
+      units: 1,
+      detail: { query: q, page },
+    });
     if (!res.ok) throw new Error(`카카오 검색 실패 ${res.status}: ${await res.text()}`);
     const body = (await res.json()) as { documents: KakaoDoc[]; meta: { is_end: boolean } };
     for (const d of body.documents) {
@@ -92,10 +99,11 @@ export async function findPlaceImage(name: string, category: string, timeoutMs =
   url.searchParams.set("query", name.includes(category) ? name : `${name} ${category}`.trim());
   url.searchParams.set("size", "3");
   try {
-    const res = await fetch(url, {
-      headers: { Authorization: `KakaoAK ${apiKey()}` },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    const res = await trackedFetch(
+      url,
+      { headers: { Authorization: `KakaoAK ${apiKey()}` }, signal: AbortSignal.timeout(timeoutMs) },
+      { provider: "kakao", op: "image.search", units: 1, detail: { query: url.searchParams.get("query") } },
+    );
     if (!res.ok) return null;
     const body = (await res.json()) as { documents: { thumbnail_url: string }[] };
     const hit = body.documents.find((d) => d.thumbnail_url?.startsWith("https://"));
