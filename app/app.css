@@ -252,28 +252,7 @@
   }
 }
 
-/* AI 모드의 A2UI 화면(routes/_app.ai.tsx): basic catalog의 CSS 변수를 부산픽 토큰으로 */
+/* AI 모드의 A2UI 화면(routes/_app.ai.tsx). 부품은 components/a2ui-catalog.tsx가 부산픽 토큰으로 그린다 */
 .bp-a2ui {
-  --a2ui-color-primary: var(--brand);
-  --a2ui-color-primary-light: var(--brand-soft);
-  --a2ui-color-primary-dark: var(--brand-strong);
-  --a2ui-color-primary-hover: var(--brand-strong);
-  --a2ui-color-on-primary: var(--brand-foreground);
-  --a2ui-color-secondary: var(--surface);
-  --a2ui-color-secondary-light: var(--surface);
-  --a2ui-color-secondary-dark: var(--muted);
-  --a2ui-color-secondary-hover: var(--muted);
-  --a2ui-color-on-secondary: var(--foreground);
-  --a2ui-color-background: var(--background);
-  --a2ui-color-on-background: var(--foreground);
-  --a2ui-color-surface: var(--surface);
-  --a2ui-color-on-surface: var(--foreground);
-  --a2ui-color-input: var(--background);
-  --a2ui-color-on-input: var(--foreground);
-  --a2ui-color-border: var(--border);
-  --a2ui-border-radius: var(--radius);
-  --a2ui-font-family: var(--font-sans);
-  --a2ui-font-family-title: var(--font-sans);
-  --a2ui-font-size: 15px;
   font-variant-numeric: tabular-nums;
 }

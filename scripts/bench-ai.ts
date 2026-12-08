@@ -10,6 +10,7 @@ await service.verify(viewer.id);
 
 const cases: { name: string; locale: "ko" | "en" | "ja" | "zh-TW"; input: Parameters<typeof runAi>[0]["input"] }[] = [
   { name: "home(en)", locale: "en", input: { type: "action", name: "home", context: {} } },
+  { name: "menu_market(en)", locale: "en", input: { type: "action", name: "menu_market", context: {} } },
   { name: "exchange(ja)", locale: "ja", input: { type: "text", text: "100 USDCをウォンに両替したい" } },
   { name: "market(zh)", locale: "zh-TW", input: { type: "text", text: "市場上有哪些店家代幣？我想買本錢豬肉湯飯 5 枚" } },
   { name: "places(ko)", locale: "ko", input: { type: "text", text: "좋아요 많은 맛집 보여 줘" } },
@@ -24,7 +25,7 @@ for (const model of models) {
       const r = await runAi({ service, viewerId: viewer.id, locale: c.locale, history: [] as ChatTurn[], input: c.input, surfaceId: "bench" });
       const p = usage.reduce((a, u) => a + u.prompt_tokens, 0);
       const o = usage.reduce((a, u) => a + u.completion_tokens, 0);
-      const comps = (r.a2ui[0] as { createSurface: { components: unknown[] } }).createSurface.components.length;
+      const comps = (r.a2ui[0] as { createSurface: { components: unknown[] } } | undefined)?.createSurface.components.length ?? 0;
       console.log(`${model}\t${c.name}\t${((Date.now() - t0) / 1000).toFixed(1)}s\tcalls ${usage.length}\tin ${p}\tout ${o}\tcomponents ${comps}\t${r.text.slice(0, 60)}`);
     } catch (e) {
       console.log(`${model}\t${c.name}\tFAIL ${e instanceof Error ? e.message : e}`);

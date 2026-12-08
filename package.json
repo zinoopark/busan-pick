@@ -28,7 +28,6 @@
     "health": "node --env-file=.env.local --import tsx scripts/health.ts"
   },
   "dependencies": {
-    "@a2ui/markdown-it": "0.2.5",
     "@a2ui/react": "0.17.0",
     "@a2ui/web_core": "0.17.0",
     "@anchor-lang/core": "1.2.2",

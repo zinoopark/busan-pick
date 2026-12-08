@@ -39,8 +39,6 @@ type Renderer = {
     dispose: () => void;
   };
   A2uiSurface: React.ComponentType<{ surface: never }>;
-  MarkdownContext: React.Context<unknown>;
-  renderMarkdown: unknown;
 };
 
 export default function AiScreen() {
@@ -61,15 +59,13 @@ export default function AiScreen() {
     let alive = true;
     let dispose: (() => void) | undefined;
     (async () => {
-      const [{ MessageProcessor }, basic, react, md] = await Promise.all([
+      const [{ MessageProcessor }, { busanPickCatalog }, react] = await Promise.all([
         import("@a2ui/web_core"),
-        import("@a2ui/web_core/catalogs/basic/v1"),
+        import("~/components/a2ui-catalog"),
         import("@a2ui/react"),
-        import("@a2ui/markdown-it"),
       ]);
       if (!alive) return;
-      basic.injectBasicCatalogStyles();
-      const processor = new MessageProcessor([basic.basicCatalog], (action) => {
+      const processor = new MessageProcessor([busanPickCatalog], (action) => {
         const known = ACTION_LABEL[action.name];
         const label =
           typeof action.userMessage === "string" && action.userMessage
@@ -97,8 +93,6 @@ export default function AiScreen() {
       setRenderer({
         processor: processor as unknown as Renderer["processor"],
         A2uiSurface: react.A2uiSurface as unknown as Renderer["A2uiSurface"],
-        MarkdownContext: react.MarkdownContext as unknown as React.Context<unknown>,
-        renderMarkdown: md.renderMarkdown,
       });
     })();
     return () => {
@@ -178,7 +172,6 @@ export default function AiScreen() {
   };
 
   const Surface = renderer?.A2uiSurface;
-  const Md = renderer?.MarkdownContext;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -225,11 +218,9 @@ export default function AiScreen() {
                   {item.text}
                 </p>
               )}
-              {!!surface && Surface && Md && renderer && (
-                <div className="bp-a2ui rounded-2xl border border-border p-3">
-                  <Md.Provider value={renderer.renderMarkdown}>
-                    <Surface surface={surface as never} />
-                  </Md.Provider>
+              {!!surface && Surface && (
+                <div className="bp-a2ui">
+                  <Surface surface={surface as never} />
                 </div>
               )}
             </div>

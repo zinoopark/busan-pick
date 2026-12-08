@@ -9,6 +9,7 @@ import { basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
 
 import type { BusanPickService } from "~/.server/service";
 import type { Locale } from "~/lib/i18n/core";
+import { translator } from "~/lib/i18n";
 
 export const CATALOG_ID = basicCatalog.id;
 
@@ -245,6 +246,7 @@ Event names that MOVE MONEY or change state run on the server only when the user
 ${actions}
 Always show a confirmation Card first (what will happen, amounts, from your tools) with a primary Button using one of the names above. Never claim something was done until you receive the server result of that action.
 
+The home menu buttons send "menu_exchange", "menu_pay", "menu_places", "menu_ito", "menu_market", "menu_assets": answer with that section's screen.
 Other event names are free: they come back to you as "user tapped <name> with <context>" (e.g. "show_place" {placeId}, "show_ito" {itoId}, "show_market" {marketId}, "quote" {marketId, side, qty}). Use them for menus and drill-down.
 
 ## Domain
@@ -363,7 +365,7 @@ async function chat(messages: OaMessage[]): Promise<{ content: string | null; to
   return json.choices[0].message;
 }
 
-export const DEFAULT_MODEL = "gpt-4.1-mini";
+export const DEFAULT_MODEL = "gpt-6-luna";
 export const aiModel = () => process.env.OPENAI_MODEL || DEFAULT_MODEL;
 
 /** 이번 요청의 토큰(측정용) */
@@ -393,6 +395,7 @@ export async function runAi(opts: {
   guard?: (action: string) => Promise<string | null>;
 }): Promise<AiReply> {
   const { service, viewerId, locale, input, surfaceId } = opts;
+  if (input.type === "action" && input.name === "home") return homeScreen(service, viewerId, locale, surfaceId);
   let changed = false;
   let userLine: string;
 
@@ -415,10 +418,20 @@ export async function runAi(opts: {
     userLine = input.text.slice(0, 1000);
   }
 
+  // 거의 모든 답에 쓰는 지갑과 시연 상태는 미리 읽어 넣는다(도구 왕복 한 번을 줄인다). 거래 뒤라 이 값이 최신이다
+  const [wallet, demo] = await Promise.all([
+    service.getWallet(viewerId).catch(() => null),
+    service.getDemoState(viewerId).catch(() => null),
+  ]);
+  const facts = {
+    wallet: wallet && { usdc: wallet.usdc, krw: wallet.krw, rate: wallet.rate },
+    demo: demo && { step: demo.step, title: demo.title, hint: demo.hint },
+  };
+
   const messages: OaMessage[] = [
     { role: "system", content: systemPrompt(locale) },
-    ...opts.history.slice(-12).map((h) => ({ role: h.role, content: h.content.slice(0, 2000) }) as OaMessage),
-    { role: "user", content: userLine },
+    ...opts.history.slice(-8).map((h) => ({ role: h.role, content: h.content.slice(0, 1500) }) as OaMessage),
+    { role: "user", content: `${userLine}\n\n[current facts, already fetched — no need to call get_wallet/get_demo_state: ${clip(facts, 1200)}]` },
   ];
 
   for (let round = 0; round < 7; round++) {
@@ -485,4 +498,72 @@ function summarize(components: unknown): string {
     }
   }
   return parts.join(" | ").slice(0, 1200);
+}
+
+// ─── 첫 화면(메뉴): 모델 없이 서버가 바로 그린다 ───────────────
+
+const MENU: { name: string; ko: string }[] = [
+  { name: "menu_exchange", ko: "환전" },
+  { name: "menu_pay", ko: "결제" },
+  { name: "menu_places", ko: "맛집" },
+  { name: "menu_ito", ko: "ITO 청약" },
+  { name: "menu_market", ko: "마켓" },
+  { name: "menu_assets", ko: "내 자산" },
+];
+
+async function homeScreen(
+  service: BusanPickService,
+  viewerId: string,
+  locale: Locale,
+  surfaceId: string,
+): Promise<AiReply> {
+  const { t } = translator(locale);
+  const [wallet, demo] = await Promise.all([service.getWallet(viewerId), service.getDemoState(viewerId)]);
+  const usdc = wallet.usdc.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const krw = Math.round(wallet.krw).toLocaleString("en-US");
+  const components: Record<string, unknown>[] = [
+    { id: "root", component: "Column", children: ["walletCard", "menu", "demoCard"] },
+    { id: "walletCard", component: "Card", child: "walletCol" },
+    { id: "walletCol", component: "Column", children: ["walletTitle", "usdcRow", "krwRow"] },
+    { id: "walletTitle", component: "Text", text: `**${t("내 지갑")}**` },
+    { id: "usdcRow", component: "Row", justify: "spaceBetween", children: ["usdcL", "usdcV"] },
+    { id: "usdcL", component: "Text", text: "USDC" },
+    { id: "usdcV", component: "Text", text: `${usdc} USDC` },
+    { id: "krwRow", component: "Row", justify: "spaceBetween", children: ["krwL", "krwV"] },
+    { id: "krwL", component: "Text", text: "KRW" },
+    { id: "krwV", component: "Text", text: `${krw} KRW` },
+    { id: "menu", component: "Column", children: ["m0", "m1", "m2"] },
+  ];
+  for (let r = 0; r < 3; r++) {
+    const ids = [MENU[r * 2], MENU[r * 2 + 1]].map((m) => {
+      components.push(
+        { id: `b_${m.name}`, component: "Button", variant: "default", weight: 1, child: `t_${m.name}`, action: { event: { name: m.name } } },
+        { id: `t_${m.name}`, component: "Text", text: t(m.ko) },
+      );
+      return `b_${m.name}`;
+    });
+    components.push({ id: `m${r}`, component: "Row", children: ids });
+  }
+  components.push(
+    { id: "demoCard", component: "Card", child: "demoCol" },
+    { id: "demoCol", component: "Column", children: ["demoTitle", "demoHint"] },
+    { id: "demoTitle", component: "Text", text: `**${t("지금 시연 단계")}: ${t(demo.title)}**` },
+    { id: "demoHint", component: "Text", variant: "caption", text: t(demo.hint) },
+  );
+  if (wallet.usdc < 1 && wallet.krw < 1) {
+    components.push(
+      { id: "topupBtn", component: "Button", variant: "primary", child: "topupT", action: { event: { name: "topup", context: {} } } },
+      { id: "topupT", component: "Text", text: t("시연용 충전 500 USDC") },
+    );
+    (components[0].children as string[]).splice(1, 0, "topupBtn");
+  }
+  const built = buildSurface(surfaceId, components, {});
+  const text = t("무엇을 해 볼까요? 버튼을 누르거나 말로 물어보세요.");
+  return {
+    text,
+    a2ui: built.ok ? built.messages : [],
+    surfaceId: built.ok ? surfaceId : null,
+    memo: `${text}\n[screen ${surfaceId}: home menu ${summarize(components)}]`,
+    changed: false,
+  };
 }
