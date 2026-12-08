@@ -123,7 +123,7 @@ export async function subscribe(page: Page, itoId: string, qty: number) {
 export async function trade(page: Page, marketId: string, side: "buy" | "sell", qty: number) {
   await page.goto(`/invest/market/${marketId}/trade?side=${side}`);
   const sheet = page.getByRole("dialog");
-  await sheet.getByLabel(side === "buy" ? "살 수량" : "팔 수량").fill(String(qty));
+  await sheet.getByLabel(side === "buy" ? "매수 수량" : "매도 수량").fill(String(qty));
   // 견적이 계산될 때까지(값이 "—"에서 숫자로)
   await expect.poll(async () => /수수료\(0\.3%\) 포함\s*[\d,]+원/.test(await sheet.innerText()), { timeout: 30_000 }).toBe(true);
   const sheetText = await sheet.innerText();

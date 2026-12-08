@@ -84,6 +84,6 @@ test("5.5 가진 것보다 많이 팔 수 없다", async ({ page }) => {
   await signup(page);
   await page.goto("/invest/market/bonjeon/trade?side=sell");
   const sheet = page.getByRole("dialog");
-  await sheet.getByLabel("팔 수량").fill("1");
+  await sheet.getByLabel("매도 수량").fill("1");
   await expect(sheet.getByRole("button", { name: "매도", exact: true })).toBeDisabled();
 });
