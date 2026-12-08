@@ -13,6 +13,7 @@ import { encodeResult } from "~/components/result-param";
 import { Segmented } from "~/components/segmented";
 import { ShortfallExchange } from "~/components/shortfall-exchange";
 import { useT } from "~/lib/i18n";
+import { cn } from "~/lib/utils";
 import type { TradeQuote, TradeSide } from "~/lib/types";
 
 import type { QuoteResponse } from "./api.quote";
@@ -69,6 +70,12 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
   const fetched = quoteFetcher.data?.ok ? quoteFetcher.data.quote : null;
   const quote: TradeQuote | null =
     [fetched, initialQuote].find((q) => q && q.qty === qty && q.side === side) ?? null;
+  // 수량을 바꾸면 새 견적이 올 때까지 직전 견적을 흐리게 보여 준다. 비우면 "모자라요" 상자와 줄이 사라졌다 생겨
+  // 아래에서 올라온 시트의 높이가 바뀌고, 그만큼 −·+ 버튼이 위아래로 움직여 연달아 누르기 어렵다.
+  const [lastQuote, setLastQuote] = useState(quote);
+  if (quote && quote !== lastQuote) setLastQuote(quote);
+  const shown = quote ?? (qty >= 1 && lastQuote?.side === side ? lastQuote : null);
+  const stale = !quote && !!shown;
 
   useEffect(() => {
     if (qty < 1 || (initialQuote && initialQuote.qty === qty && initialQuote.side === side)) return;
@@ -80,8 +87,8 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
   }, [qty, side, item.id]);
 
   const overHolding = side === "sell" && qty > item.holding;
-  const tooBig = side === "buy" && !!quote && quote.krw >= TOO_BIG;
-  const shortfall = side === "buy" && quote && !tooBig ? Math.max(0, quote.krw - wallet.krw) : 0;
+  const tooBig = side === "buy" && !!shown && shown.krw >= TOO_BIG;
+  const shortfall = side === "buy" && shown && !tooBig ? Math.max(0, shown.krw - wallet.krw) : 0;
   const close = () =>
     navigate(`/invest/market/${item.id}`, { replace: true, preventScrollReset: true });
 
@@ -137,9 +144,14 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
         <div className="flex flex-col gap-2 rounded-xl bg-surface p-4 text-[14px]" aria-live="polite">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-muted-foreground">{t(side === "buy" ? "예상 금액" : "받을 금액")}</span>
-            <span className="num text-[20px] font-bold">
-              {quote && !tooBig ? (
-                t("약 {amount}", { amount: formatKRW(quote.krw) })
+            <span
+              className={cn(
+                "num inline-flex h-7 items-center text-[20px] font-bold transition-opacity",
+                stale && "opacity-50",
+              )}
+            >
+              {shown && !tooBig ? (
+                t("약 {amount}", { amount: formatKRW(shown.krw) })
               ) : qty >= 1 && !tooBig ? (
                 <LoaderCircle aria-label={t("계산하는 중")} className="size-5 animate-spin text-muted-foreground" />
               ) : (
@@ -147,10 +159,11 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
               )}
             </span>
           </div>
-          <Row label={t("수수료(0.3%) 포함")} value={quote && !tooBig ? formatKRW(quote.fee) : "—"} />
+          <Row label={t("수수료(0.3%) 포함")} value={shown && !tooBig ? formatKRW(shown.fee) : "—"} stale={stale} />
           <Row
             label={t("거래 뒤 값")}
-            value={quote && !tooBig ? `${formatKRW(quote.price)} → ${formatKRW(quote.priceAfter)}` : "—"}
+            value={shown && !tooBig ? `${formatKRW(shown.price)} → ${formatKRW(shown.priceAfter)}` : "—"}
+            stale={stale}
           />
           <Row
             label={t(side === "buy" ? "내 KRW" : "내 보유")}
@@ -182,11 +195,11 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, stale = false }: { label: string; value: string; stale?: boolean }) {
   return (
     <div className="flex justify-between gap-3 text-[13px]">
       <span className="text-muted-foreground">{label}</span>
-      <span className="num font-semibold">{value}</span>
+      <span className={cn("num font-semibold transition-opacity", stale && "opacity-50")}>{value}</span>
     </div>
   );
 }
