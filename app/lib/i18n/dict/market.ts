@@ -45,19 +45,19 @@ export const market: Dict = {
   "거래 수수료": ["Trading fee", "取引手数料", "交易手續費"],
   "유동성 공급자에게": ["Goes to liquidity providers", "流動性提供者へ", "歸流動性提供者"],
   "토큰 심볼": ["Token symbol", "トークンシンボル", "代幣代號"],
-  "지금 값은 풀에 든 KRW와 토큰의 비율로 정해져요(Uniswap V2와 같은 식). 사고팔기는 KRW로 해요.": [
+  "지금 값은 풀에 든 KRW와 토큰의 비율로 정해져요(Uniswap V2와 같은 식). 매매는 KRW로 해요.": [
     "The price is set by the ratio of KRW to tokens in the pool (same formula as Uniswap V2). You buy and sell with KRW.",
     "現在値はプール内のKRWとトークンの比率で決まります（Uniswap V2と同じ式）。売買はKRWで行います。",
     "目前價格由流動池中 KRW 與代幣的比例決定（與 Uniswap V2 相同公式）。買賣以 KRW 進行。",
   ],
   "가게 정보": ["Shop info", "お店の情報", "店家資訊"],
   "맛집에서 보기": ["View in Eats", "グルメで見る", "在美食中查看"],
-  "사기": ["Buy", "買う", "買入"],
-  "팔기": ["Sell", "売る", "賣出"],
+  "매수": ["Buy", "買い", "買入"],
+  "매도": ["Sell", "売り", "賣出"],
   "내 보유": ["My holdings", "保有数", "我的持有"],
   "평가액": ["Value", "評価額", "市值"],
 
-  // ─── 사기·팔기 시트(S17) ───
+  // ─── 매수·매도 시트(S17) ───
   "수량을 넣어 주세요.": ["Please enter a quantity.", "数量を入力してください。", "請輸入數量。"],
   "절반": ["Half", "半分", "一半"],
   "전부": ["All", "全部", "全部"],
@@ -66,9 +66,9 @@ export const market: Dict = {
     "現在値 {price}・取引手数料 {fee}%",
     "目前價格 {price}・交易手續費 {fee}%",
   ],
-  "사기 또는 팔기": ["Buy or sell", "買うか売るか", "買入或賣出"],
-  "살 수량": ["Quantity to buy", "買う数量", "買入數量"],
-  "팔 수량": ["Quantity to sell", "売る数量", "賣出數量"],
+  "매수 또는 매도": ["Buy or sell", "買いか売りか", "買入或賣出"],
+  "매수 수량": ["Quantity to buy", "買い数量", "買入數量"],
+  "매도 수량": ["Quantity to sell", "売り数量", "賣出數量"],
   "가진 수량보다 많이 팔 수 없어요": [
     "You can't sell more than you hold",
     "保有数より多くは売れません",

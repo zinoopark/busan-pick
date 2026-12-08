@@ -119,7 +119,7 @@ export async function subscribe(page: Page, itoId: string, qty: number) {
   await expect(page.getByText("청약을 마쳤어요")).toBeVisible();
 }
 
-/** S17 사기·팔기. 예상 금액과 수수료를 읽어 돌려준다 */
+/** S17 매수·매도. 예상 금액과 수수료를 읽어 돌려준다 */
 export async function trade(page: Page, marketId: string, side: "buy" | "sell", qty: number) {
   await page.goto(`/invest/market/${marketId}/trade?side=${side}`);
   const sheet = page.getByRole("dialog");
@@ -129,7 +129,7 @@ export async function trade(page: Page, marketId: string, side: "buy" | "sell", 
   const sheetText = await sheet.innerText();
   const est = Number(/(?:예상 금액|받을 금액)\s*약?\s*([\d,]+)원/.exec(sheetText)?.[1].replace(/,/g, ""));
   const fee = Number(/수수료\(0\.3%\) 포함\s*([\d,]+)원/.exec(sheetText)?.[1].replace(/,/g, ""));
-  await sheet.getByRole("button", { name: side === "buy" ? "사기" : "팔기", exact: true }).click();
+  await sheet.getByRole("button", { name: side === "buy" ? "매수" : "매도", exact: true }).click();
   await page.waitForURL(/\/done/, { timeout: 60_000 });
   // 거래 완료 화면의 금액은 체인에 기록된 실제 금액(같은 풀을 다른 사람이 같이 쓰면 견적과 조금 다를 수 있다)
   await expect(page.locator("main")).toContainText(/(낸 금액|받은 금액)\s*[\d,]+원/);

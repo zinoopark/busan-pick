@@ -1,4 +1,4 @@
-// 아래에서 올라오는 시트(시연 조작 S21, 좋아요 묻기 S08, 사기·팔기 S17).
+// 아래에서 올라오는 시트(시연 조작 S21, 좋아요 묻기 S08, 매수·매도 S17).
 // shadcn Drawer(vaul)를 감싸 폰 폭에 맞추고, 바닥에 붙는 시트와 옅은 가림막으로 바꾼다.
 import { Drawer as DrawerPrimitive } from "vaul";
 

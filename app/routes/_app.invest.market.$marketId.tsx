@@ -1,4 +1,4 @@
-// S16 마켓: 가게 토큰 / S18 마켓: 묶음 상품(씨앗호떡 바스켓). 사기·팔기(S17)는 이 화면 위에 뜨는 시트(자식 라우트).
+// S16 마켓: 가게 토큰 / S18 마켓: 묶음 상품(씨앗호떡 바스켓). 매수·매도(S17)는 이 화면 위에 뜨는 시트(자식 라우트).
 import { ChevronRight, Store } from "lucide-react";
 import { data, Link, Outlet } from "react-router";
 
@@ -124,7 +124,7 @@ export default function MarketItemPage({ loaderData }: Route.ComponentProps) {
             ]}
           />
           <p className="text-[13px] leading-relaxed text-muted-foreground">
-            {t("지금 값은 풀에 든 KRW와 토큰의 비율로 정해져요(Uniswap V2와 같은 식). 사고팔기는 KRW로 해요.")}
+            {t("지금 값은 풀에 든 KRW와 토큰의 비율로 정해져요(Uniswap V2와 같은 식). 매매는 KRW로 해요.")}
           </p>
         </Section>
 
@@ -145,17 +145,17 @@ export default function MarketItemPage({ loaderData }: Route.ComponentProps) {
           {item.holding > 0 ? (
             <CTAButton asChild tone="neutral">
               <Link to="trade?side=sell" preventScrollReset>
-                {t("팔기")}
+                {t("매도")}
               </Link>
             </CTAButton>
           ) : (
             <CTAButton tone="neutral" disabled>
-              {t("팔기")}
+              {t("매도")}
             </CTAButton>
           )}
           <CTAButton asChild>
             <Link to="trade?side=buy" preventScrollReset>
-              {t("사기")}
+              {t("매수")}
             </Link>
           </CTAButton>
         </BottomCTA>

@@ -161,7 +161,7 @@ function StageDetail({ place }: { place: PlaceDetail }) {
           </p>
         </Link>
         <CTAButton asChild size="sm">
-          <Link to={`/invest/market/${place.marketId}/trade?side=buy`}>{t("사기")}</Link>
+          <Link to={`/invest/market/${place.marketId}/trade?side=buy`}>{t("매수")}</Link>
         </CTAButton>
       </div>
     );

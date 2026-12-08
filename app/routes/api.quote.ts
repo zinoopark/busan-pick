@@ -1,4 +1,4 @@
-// S17 사기·팔기의 예상 금액. GET ?market=<id>&side=buy|sell&qty=<n>
+// S17 매수·매도의 예상 금액. GET ?market=<id>&side=buy|sell&qty=<n>
 import { requireViewer } from "~/.server/viewer";
 import type { TradeQuote } from "~/lib/types";
 

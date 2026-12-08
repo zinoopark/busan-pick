@@ -64,7 +64,6 @@ export const invest: Dict = {
   ],
   "ITO 공고": ["ITO notice", "ITO公告", "ITO 公告"],
   "지금 값": ["Current price", "現在値", "目前價格"],
-  "사기": ["Buy", "買う", "買進"],
   "좋아요를 모으는 중이에요. 좋아요가 많이 모이면 DB증권이 ITO를 제안해요. 제안 전에 좋아요를 누르면 우선 청약 대상이 돼요.": [
     "Collecting likes. Once it gets enough, DB Securities proposes an ITO. Like it before the proposal to qualify for priority subscription.",
     "いいねを集めています。たくさん集まるとDB証券がITOを提案します。提案前にいいねすると優先申込の対象になります。",

@@ -410,12 +410,12 @@ function MotionBlock() {
       </div>
       <Caption>세그먼트: 고른 칸이 미끄러짐</Caption>
       <Segmented
-        label="사기 팔기"
+        label="매수 매도"
         value={side}
         onChange={setSide}
         options={[
-          { value: "buy", label: "사기" },
-          { value: "sell", label: "팔기" },
+          { value: "buy", label: "매수" },
+          { value: "sell", label: "매도" },
         ]}
       />
       <Caption>진행 막대: 값이 바뀌면 따라감</Caption>
@@ -513,8 +513,8 @@ function InputsDemo() {
         value={seg}
         onChange={setSeg}
         options={[
-          { value: "buy", label: "사기" },
-          { value: "sell", label: "팔기" },
+          { value: "buy", label: "매수" },
+          { value: "sell", label: "매도" },
         ]}
       />
     </div>

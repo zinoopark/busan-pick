@@ -264,8 +264,8 @@ async function scenario(browser: Browser, device: "iphone" | "pixel") {
     await sheet.getByRole("button", { name: "1개" }).click();
     await sheet.getByRole("button", { name: "하나 더하기" }).click();
     await page.waitForTimeout(1200);
-    await run.shot("S17-사기");
-    await sheet.getByRole("button", { name: "사기", exact: true }).click();
+    await run.shot("S17-매수");
+    await sheet.getByRole("button", { name: "매수", exact: true }).click();
     await page.waitForURL(/\/done/, { timeout: 40_000 });
     await page.waitForTimeout(1000);
     await run.shot("S19-거래완료");

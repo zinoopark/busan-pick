@@ -1,4 +1,4 @@
-// S17 사기·팔기: 가게 토큰(S16)이나 묶음 상품(S18) 화면 위에 뜨는 시트. 확인 전에 수량과 예상 금액(수수료 포함)을 보인다.
+// S17 매수·매도: 가게 토큰(S16)이나 묶음 상품(S18) 화면 위에 뜨는 시트. 확인 전에 수량과 예상 금액(수수료 포함)을 보인다.
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Form, redirect, useFetcher, useNavigate, useNavigation } from "react-router";
@@ -56,7 +56,7 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
   const [raw, setRaw] = useState(initialQty > 0 ? String(initialQty) : "");
   const quoteFetcher = useFetcher<QuoteResponse>();
 
-  // 사기 ↔ 팔기를 바꾸면 수량을 처음 값으로
+  // 매수 ↔ 매도를 바꾸면 수량을 처음 값으로
   const lastSide = useRef(side);
   useEffect(() => {
     if (lastSide.current !== side) {
@@ -113,16 +113,16 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
     >
       <div className="flex flex-col gap-5 pt-1">
         <Segmented
-          label={t("사기 또는 팔기")}
+          label={t("매수 또는 매도")}
           value={side}
           options={[
-            { value: "buy", label: t("사기"), to: "?side=buy" },
-            { value: "sell", label: t("팔기"), to: "?side=sell" },
+            { value: "buy", label: t("매수"), to: "?side=buy" },
+            { value: "sell", label: t("매도"), to: "?side=sell" },
           ]}
         />
 
         <AmountInput
-          label={t(side === "buy" ? "살 수량" : "팔 수량")}
+          label={t(side === "buy" ? "매수 수량" : "매도 수량")}
           unit="QTY"
           value={raw}
           onChange={setRaw}
@@ -174,7 +174,7 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
             loading={submitting}
             loadingText={t("거래를 기록하는 중이에요")}
           >
-            {t(side === "buy" ? "사기" : "팔기")}
+            {t(side === "buy" ? "매수" : "매도")}
           </CTAButton>
         </Form>
       </div>

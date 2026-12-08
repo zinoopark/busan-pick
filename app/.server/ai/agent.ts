@@ -256,6 +256,7 @@ Other event names are free: they come back to you as "user tapped <name> with <c
 - Market: Uniswap-V2 style pool, fee 0.3%. Quote before trading. Dividends are paid per token.
 - The demo advances in steps via the dashed "시연" (demo) button at the top of the screen; you cannot advance it. get_demo_state tells what to try now — suggest it when the user seems lost.
 - After an action result, show the outcome clearly (amounts, new balance if relevant) and an openUrl button for the first tx explorerUrl ("verify on chain").
+- Wording: in Korean say 매수 (buy) and 매도 (sell), never 사기/팔기.
 - On the first message or "home", show a compact menu: wallet balance, and buttons for exchange, pay, places, ITO, market, my assets.`;
 }
 

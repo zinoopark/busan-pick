@@ -1,4 +1,4 @@
-// PRD 5.5 마켓: 목록, 가게 토큰·묶음 상품 화면, 사기·팔기(수수료 0.3%, KRW).
+// PRD 5.5 마켓: 목록, 가게 토큰·묶음 상품 화면, 매수·매도(수수료 0.3%, KRW).
 import { expect, test } from "@playwright/test";
 
 import {
@@ -45,7 +45,7 @@ test("5.5 묶음 상품 화면: 묶인 가게 셋, DB증권 풀, 수수료 0.3% 
   for (const s of ["승기씨앗호떡", "아저씨 씨앗호떡", "남포동 원조 찹쌀호떡 본점", "0.3%", "기준가 10,000원"]) expect(text, s).toContain(s);
 });
 
-test("5.5 사기와 팔기: 예상 금액에 수수료 0.3% 포함, 체인 잔액이 그만큼 바뀜 (S16·S17·S19)", { tag: "@sol" }, async ({ page }) => {
+test("5.5 매수와 매도: 예상 금액에 수수료 0.3% 포함, 체인 잔액이 그만큼 바뀜 (S16·S17·S19)", { tag: "@sol" }, async ({ page }) => {
   await signup(page);
   const addr = await walletAddress(page);
   await demoTopUp(page);
@@ -85,5 +85,5 @@ test("5.5 가진 것보다 많이 팔 수 없다", async ({ page }) => {
   await page.goto("/invest/market/bonjeon/trade?side=sell");
   const sheet = page.getByRole("dialog");
   await sheet.getByLabel("팔 수량").fill("1");
-  await expect(sheet.getByRole("button", { name: "팔기", exact: true })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "매도", exact: true })).toBeDisabled();
 });
