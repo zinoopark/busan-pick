@@ -24,7 +24,7 @@ async function main() {
   console.log("ops", opsKeypair().publicKey.toBase58());
   const reg = await loadRegistry();
   const ctx: CaseCtx = { krwMint: pk(reg.krwMint), usdcMint: pk(reg.usdcMint), shop: walletKeypair(reg.wallets.shops.samgyetang), compliance: complianceKeypair(reg), log };
-  lines.push(`# devnet 기록: PRD 1.4의 시나리오 밖 기능\n\n${new Date().toISOString()} 에 \`pnpm prd-cases\`로 남긴 거래. 프로그램 ${P.programId().toBase58()}`);
+  lines.push(`# devnet 기록: PRD 1.4의 시나리오 밖 기능\n\n${new Date().toISOString()} 에 \`pnpm prd-cases\`로 남긴 거래. 계약 셋: 발행 ${P.programId().toBase58()}, 명부 ${P.registryProgramId().toBase58()}, 시장 ${P.marketProgramId().toBase58()}`);
 
   lines.push("\n### 1. 다른 지갑에서 USDC 입금");
   const dep = await externalDeposit(ctx);

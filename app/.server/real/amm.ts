@@ -1,4 +1,4 @@
-// AMM 식(Uniswap V2 방식, 수수료 0.3%). 계약(anchor/programs/busan_pick/src/math.rs)과 같은 정수 식이다.
+// AMM 식(Uniswap V2 방식, 수수료 0.3%). 계약(anchor/programs/busan_market/src/math.rs)과 같은 정수 식이다.
 // 화면의 견적, 시연 계획의 기대값, 시드 스크립트의 값 맞추기가 모두 이것을 쓴다.
 import type { TradeQuote, TradeSide } from "~/lib/types";
 

@@ -1,4 +1,4 @@
-// 계약(Anchor busan_pick)을 읽고 쓰는 화면 쪽: ITO 공고와 청약, 마켓(AMM) 거래, 내 자산.
+// 계약 셋(발행 busan_ito·명부 busan_registry·시장 busan_market)을 읽고 쓰는 화면 쪽: ITO 공고와 청약, 마켓(AMM) 거래, 내 자산.
 // 계약 명령 만들기와 계정 읽기는 ./program.ts, ITO 진행(공고~배당)은 ./ito.ts, [다음 단계로]는 ./demo.ts.
 import type { Keypair, PublicKey } from "@solana/web3.js";
 import { and, asc, eq, lte, sql } from "drizzle-orm";

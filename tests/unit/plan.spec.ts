@@ -42,7 +42,7 @@ test("한 달 뒤 값 약 13,000원·수익률 약 +30%, 관광객 배당 2,000�
   expect(EXPECTED.dividendTotal).toBe(10_000_000);
 });
 
-test("TS AMM 식 = 계약의 기준값(anchor/programs/busan_pick/src/math.rs 1,229개 매수)", () => {
+test("TS AMM 식 = 계약의 기준값(anchor/programs/busan_market/src/math.rs 1,229개 매수)", () => {
   expect(amountInForOut(1_229, 100_000_000, 10_000)).toBe(14_054_249);
   // 넣은 만큼 받는 쪽은 수수료 0.3%만큼 덜 받는다
   const out = amountOutForIn(1_000_000, 100_000_000, 10_000);

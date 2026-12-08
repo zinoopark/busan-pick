@@ -649,3 +649,71 @@ pub enum RegistryError {
     #[msg("Arithmetic overflow")]
     MathOverflow, // 6016
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn holding(balance: u64) -> Holding {
+        Holding {
+            mint: Pubkey::default(),
+            token_account: Pubkey::default(),
+            owner: Pubkey::default(),
+            beneficiary: Pubkey::default(),
+            venue: false,
+            frozen: false,
+            balance,
+            debt: 0,
+            owed: 0,
+            claimed: 0,
+            bump: 0,
+        }
+    }
+
+    #[test]
+    fn dividend_follows_balance_at_declaration() {
+        // A 20개, B 0개. 배당 100원 선언 뒤 A가 B에게 20개를 넘겨도 A가 2,000원, B는 0원
+        let mut acc = 0u64;
+        let (mut a, mut b) = (holding(20), holding(0));
+        acc += 100;
+        a.set_balance(0, acc).unwrap();
+        b.set_balance(20, acc).unwrap();
+        a.accrue(acc).unwrap();
+        b.accrue(acc).unwrap();
+        assert_eq!((a.owed, b.owed), (2_000, 0));
+        // 다음 배당(50원)은 B가 받는다
+        acc += 50;
+        a.accrue(acc).unwrap();
+        b.accrue(acc).unwrap();
+        assert_eq!((a.owed, b.owed), (2_000, 1_000));
+    }
+
+    #[test]
+    fn accrue_is_idempotent_and_minting_does_not_earn_past_dividends() {
+        let mut acc = 0u64;
+        let mut h = holding(0);
+        acc += 100; // 발행 전 배당
+        h.set_balance(1_000, acc).unwrap(); // 그 뒤 1,000개 발행
+        h.accrue(acc).unwrap();
+        h.accrue(acc).unwrap();
+        assert_eq!(h.owed, 0);
+        acc += 7;
+        h.accrue(acc).unwrap();
+        h.accrue(acc).unwrap();
+        assert_eq!(h.owed, 7_000);
+    }
+
+    #[test]
+    fn sum_of_owed_equals_declared_total() {
+        // 발행량 100,000을 여러 보유자에게 나누고 옮겨도, 받을 몫의 합 = 1개당 배당 × 발행량
+        let mut acc = 0u64;
+        let mut hs: Vec<Holding> = [90_000u64, 7_000, 2_980, 20].iter().map(|&b| holding(b)).collect();
+        acc += 100;
+        // 1,229개가 0번에서 3번으로
+        let (from, to) = (hs[0].balance - 1_229, hs[3].balance + 1_229);
+        hs[0].set_balance(from, acc).unwrap();
+        hs[3].set_balance(to, acc).unwrap();
+        let total: u64 = hs.iter_mut().map(|h| { h.accrue(acc).unwrap(); h.owed }).sum();
+        assert_eq!(total, 100 * 100_000);
+    }
+}

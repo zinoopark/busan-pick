@@ -8,12 +8,12 @@ devnet에서 거래를 보내는 테스트는 서버 ops 지갑이 수수료와 
 
 | 명령 | SOL | 묶음 | 걸린 시간 |
 |---|---|---|---|
-| `pnpm test` | **안 씀** | 계약 단위 테스트 14개 + `pnpm test:free` 67개 | 약 1분(계약 빌드 제외) |
+| `pnpm test` | **안 씀** | 계약 단위 테스트 8개(Rust) + `pnpm test:free`(단위 49개 포함) | 약 1분(계약 빌드 제외) |
 | `pnpm test:free` | **안 씀** | 화면·체인 읽기 테스트 19개 + 남용 막기 5개 + 서버 단위 테스트 43개 | 약 50초 |
 | `pnpm test:unit` | **안 씀**(네트워크·`.env.local`도 안 씀) | 서버 단위 테스트 43개(LiteSVM·PGlite) | 약 20초 |
 | `pnpm test:sol` | **씀**(한 번에 약 0.28 SOL) | 거래를 보내는 화면 테스트 10개. 시작 전에 ops 지갑에 1 SOL 이상 있는지 보고, 모자라면 시작하지 않는다 | 약 2분 |
 | `pnpm test:all` | 씀 | 위 모두 | 약 4분 |
-| `pnpm test:contract` | 안 씀 | 계약 단위 테스트만(`anchor build` 후 LiteSVM, devnet 안 씀) | 빌드 뒤 1초 |
+| `pnpm test:contract` | 안 씀 | 계약 단위 테스트만(`anchor build` 후 `cargo test`: 배정·AMM·배당 몫 정수 계산). 계약 셋의 규칙은 `pnpm test:unit`이 LiteSVM에서 앱 코드로 | 빌드 뒤 1초 |
 | `pnpm test:report` | | 마지막 실행의 HTML 보고서(실패하면 스크린샷·트레이스) | |
 
 ```bash
@@ -39,7 +39,7 @@ BASE_URL=http://localhost:5173 pnpm test:free   # 로컬 서버에 대고
 | `05-market` | 마켓 목록 / 값의 흐름(캔들 차트, 마지막 종가 = 지금 값) / 묶음 상품 화면 / 가진 것보다 많이 못 팖 |
 | `06-demo-control` | 모든 화면의 시연 버튼과 띠, 시트 내용 |
 | `07-camera` (Pixel) | 카메라로 결제 QR 찍기 → 금액 화면 |
-| `chain/tokens` | 토큰 이름(Metaplex)·소수 자리 / 바스켓·가게 토큰 이름 / STO 발행 권한은 계약에만 |
+| `chain/tokens` | 토큰 이름·소수 자리 / 바스켓·가게 토큰 이름(Token-2022) / STO 발행 권한은 계약에만 / 양도 제한 hook = 명부 |
 | `chain/limits` | 남용 막기: IP 한도 / 참가자의 [처음으로] 한도 / SOL 하한 / 실제 규칙 값 / 테스트용 우회 토큰 |
 | `unit/demo` | [다음 단계로] 시나리오 5~10단계를 진짜 서비스로(숫자는 시연 계획 `plan.ts`) / 다시 돌기의 위험: 429·응답 유실에도 매수 한 번씩, 상장 앞에서 멈춘 뒤 이어서(배정 기록 한 번), 매수 하나 거절 뒤 남은 것만, 미리 만들기 실패에도 공고 유지, 시작 시각 없는 '도는 중', 동시에 두 번 눌러도 한 단계 |
 | `unit/units` | 명령 단위 묶기 / 먼저·마지막 거래 순서 / 하나가 거절돼도 보내는 중인 거래를 기다린 뒤 실패 / 기록 뒤 멈춘 단위를 다시 보내지 않음 / 429·응답 유실에도 한 번 / 같은 내용 연달아 두 번 실행 |
@@ -47,7 +47,8 @@ BASE_URL=http://localhost:5173 pnpm test:free   # 로컬 서버에 대고
 | `unit/candles` | 캔들 묶기(시가 = 앞 구간 종가, 거래 없는 구간 건너뜀, 1일은 한국 자정), 캔들 크기 자동 / 체인 거래 기록에서 읽는 풀 값(상장 10,000, 마지막 = 지금 풀 값, 다음에는 새 거래만 읽음) |
 | `unit/plan` | 시연 계획의 숫자(18,000·약 13,000·+30.0%·2,000), TS AMM 식 = 계약 기준값, 값 맞추기, 단계마다 이재모피자 보기, 알림 띠 |
 | `unit/litesvm-smoke`, `unit/litesvm-connection` | ITO 한 바퀴, 공유 가게 시드(`scripts/onchain-seed.ts` 그대로), 오류 주입 / LiteSVM 연결 자체 |
-| `anchor/.../test_busan_pick.rs` | 계약 규칙 14개(LiteSVM, 로컬) |
+| `anchor/` `cargo test` | 배정·AMM 정수 식(무작위 2만 번 포함) |
+| `tests/unit/litesvm-smoke.spec.ts` | 계약 셋을 LiteSVM에 올려 앱 코드로: ITO 한 바퀴, 양도 제한(KYC), hook 직접 호출 막기, 관리자 정족수, 기한 환불, 배당 기준 |
 
 ### SOL이 드는 테스트 (10, `@sol`)
 
@@ -87,11 +88,11 @@ BASE_URL=http://localhost:5173 pnpm test:free   # 로컬 서버에 대고
 | 5.8 시연 조작 | 모든 화면의 시연 버튼과 띠, 시트 내용, 넷째 뒤 [다음 단계로] 없음 | `06-demo-control`, `01-scenario` 10단계 |
 | 5.8 [처음으로] | 로그인·본인확인 그대로, 새 지갑(잔액 0), 좋아요 없음, 이재모피자 다시 "좋아요 모으는 중" | `06-demo-control` |
 | 5.8 참여자별 회차 | 두 참가자가 동시에: A가 단계를 넘겨도 B는 그대로, B의 [처음으로]가 A를 건드리지 않음 | `06-demo-control` |
-| 6 토큰 이름 | USDC·KRW·가게 토큰·묶음 상품의 Metaplex 이름과 심볼(탐색기에 이름이 보이게), 소수 자리 | `tests/chain/tokens.spec.ts` |
+| 6 토큰 이름 | USDC·KRW(Metaplex)·가게 토큰·묶음 상품(Token-2022 메타데이터)의 이름과 심볼, 소수 자리, 가게 토큰의 양도 제한 hook = 명부 | `tests/chain/tokens.spec.ts` |
 | 6 / 7.1 STO | 가게 토큰의 발행 권한은 계약(ITO PDA)만 | `tests/chain/tokens.spec.ts` |
 | **1.4 시나리오 밖 기능** | 다른 지갑에서 USDC 입금 / 70% 모집 → 취소·전액 반환·발행 0·상장 불가 / 초과 청약 비례 배정(우선 12,000→6,000, 일반 40,000→24,000), 깎인 우선 몫은 일반으로 안 넘어감 / 정확히 80%면 발행 | `tests/unit/prd-1-4.spec.ts`(LiteSVM). 같은 경우를 devnet에서 돌린 기록은 `pnpm prd-cases` → `docs/DEVNET_PRD_1_4.md` |
 | **5.8 [다음 단계로] 다시 돌기** | 중간에 멈추면 다시 눌러 이어서, 같은 거래를 두 번 실행하지 않음(RPC 429, 응답 유실, 계약 거절, 기록 뒤 멈춤), 동시에 두 번 눌러도 한 단계 | `tests/unit/demo.spec.ts`, `tests/unit/units.spec.ts` |
-| 7장 규칙 전체(계약) | 데모 숫자 그대로의 전 과정, 비례 배정, 80% 경계, AMM 식(Uniswap V2), 배당(풀 몫은 LP에게), 이중 지급 거절, 권한 | `anchor/programs/busan_pick/tests/test_busan_pick.rs` (`pnpm test:contract`) |
+| 7장 규칙 전체(계약 셋) | 데모 숫자 그대로의 전 과정, 비례 배정, 80% 경계, AMM 식(Uniswap V2), 배당(풀 몫은 LP에게, 선언 때 보유량), 이중 지급 거절, 관리자 정족수, 기한 환불, 양도 제한 | `tests/unit/litesvm-smoke.spec.ts`, `tests/unit/prd-1-4.spec.ts`, `tests/unit/demo.spec.ts` |
 
 ## 마지막 실행 결과 (2026-12-07 밤, 프로덕션 busanpick.vercel.app · devnet)
 
@@ -100,7 +101,10 @@ BASE_URL=http://localhost:5173 pnpm test:free   # 로컬 서버에 대고
 | `pnpm test:free` | **62개 통과**, 51초(화면·체인 읽기·남용 막기 23 + 서버 단위 39) |
 | `pnpm test:unit` | **39개 통과**, 18초(네트워크·SOL 안 씀) |
 | `pnpm test:sol` | **10개 통과**, 1분 42초. 0.277 SOL 씀. 시나리오 11단계 테스트는 iPhone 49초·Pixel 49초 |
-| `pnpm test:contract` | **14개 통과**(2026-12-07 저녁, main에서 새로 빌드. 그 뒤 계약은 바뀌지 않았다). devnet의 계약은 이 빌드와 바이트 단위로 같다 |
+| `pnpm test:contract` | **8개 통과**(2026-12-08, 계약 셋). devnet의 계약 셋은 이 빌드와 바이트 단위로 같다(`pnpm fixtures`로 내려받아 비교) |
+| `pnpm test:unit` | **49개 통과**(2026-12-08): 시연 네 번 누르기·이어서 돌기·오류 주입, PRD 1.4, 양도 제한·hook 직접 호출 막기·관리자 정족수·기한 환불·배당 기준 |
+| `pnpm e2e`(devnet) | 시나리오 11단계 통과(2026-12-08, 계약 셋, 55초): 20개 배정, 값 13,004원(+30%), 배당 2,000원 |
+| 화면(크롬, 로컬 서버 → devnet) | SOL 안 쓰는 화면 15개, SOL 쓰는 화면 9개 통과(2026-12-08, 계약 셋) |
 
 아키텍처 리뷰(2026-12-07 밤) 뒤 고치고 테스트로 막은 것:
 - 거래 보내기가 RPC 429 뒤에 처음부터 다시 돌아, 예비 RPC에서 새 블록해시로 다시 서명해 **같은 거래를 두 번 실행**할 수 있었다(환전·결제·매수·충전). 이제 한 번 서명한 바이트만 보내고, 다시 서명은 블록해시가 만료돼 그 거래가 들어갈 수 없다는 것을 확인한 뒤에만 한다.

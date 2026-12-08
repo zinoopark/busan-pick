@@ -182,6 +182,26 @@ async function seedNames() {
   console.log("번역", done.filter((r) => r.nameI18n).length, "/", rows.length, "곳 (나머지는 사전에 있는 시연 가게)");
 }
 
+/**
+ * pnpm seed cutover — 계약 셋(발행·명부·시장)으로 넘어갈 때 한 번: 모든 참가자의 시연 진행(이재모피자 회차, [다음 단계로] 기록)과
+ * 예전 계약에 묶인 기록(청약·배정·마켓 거래·배당)을 지운다. 지갑과 KRW·USDC 잔액, 충전·환전·결제 기록, 좋아요는 그대로.
+ * 새 버전을 프로덕션에 올리기 직전에 돌린다.
+ */
+async function cutover() {
+  const { inArray } = await import("drizzle-orm");
+  const db = getDb();
+  const reset = await db
+    .update(schema.sessions)
+    .set({ step: 0, running: null, runningSince: null, lastTxs: [], jaemoMint: null, jaemoIto: null, jaemoPool: null, proposedAt: null })
+    .returning({ id: schema.sessions.id });
+  await db.delete(schema.stepJobs);
+  const gone = await db
+    .delete(schema.txs)
+    .where(inArray(schema.txs.kind, ["subscribe", "allocate", "refund", "trade", "dividend"]))
+    .returning({ id: schema.txs.id });
+  console.log(`회차 ${reset.length}개를 처음으로, 예전 계약 기록 ${gone.length}건 지움`);
+}
+
 // 테스트 하네스(tests/support/harness.ts)가 base()를 가져다 쓰므로, 명령은 이 파일을 직접 돌릴 때만
 const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 const cmd = isMain ? process.argv[2] : "";
@@ -192,9 +212,10 @@ const run = {
   names: seedNames,
   shared: async () => (await import("./onchain-seed")).shared(),
   "reset-prices": async () => (await import("./onchain-seed")).resetPrices(),
+  cutover,
 }[cmd ?? ""];
 if (isMain && !run) {
-  console.log("사용법: pnpm seed <base|places|images|names|shared|reset-prices>");
+  console.log("사용법: pnpm seed <base|places|images|names|shared|reset-prices|cutover>");
   process.exit(1);
 }
 if (isMain)
