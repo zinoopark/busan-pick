@@ -30,6 +30,7 @@ export function BottomSheet({
   description?: React.ReactNode;
   align?: "left" | "center";
   children: React.ReactNode;
+  /** 시트 높이를 고정할 때(예: 매수·매도가 같은 높이). 내용은 위에서부터, 남는 자리는 아래 버튼 위에 둔다 */
   className?: string;
 }) {
   const { t } = useT();
@@ -62,7 +63,9 @@ export function BottomSheet({
               <DrawerDescription className="sr-only">{typeof title === "string" ? title : t("시트")}</DrawerDescription>
             )}
           </div>
-          <div className="overflow-y-auto px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">{children}</div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            {children}
+          </div>
         </DrawerPrimitive.Content>
       </DrawerPortal>
     </Drawer>

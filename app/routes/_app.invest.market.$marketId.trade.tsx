@@ -111,6 +111,9 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
     <BottomSheet
       open
       onOpenChange={(open) => !open && close()}
+      // 매수·매도를 바꾸거나 "모자라요" 상자가 생겨도 시트가 움직이지 않게 가장 긴 경우(매수 + 모자라요, 약 687px)에 높이를 고정한다.
+      // 화면이 낮으면 88dvh까지만, 넘치는 내용은 시트 안에서 스크롤.
+      className="h-[min(88dvh,43rem)]"
       title={t(item.name)}
       description={
         <span className="num">
@@ -118,7 +121,7 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
         </span>
       }
     >
-      <div className="flex flex-col gap-5 pt-1">
+      <div className="flex flex-1 flex-col gap-5 pt-1">
         <Segmented
           label={t("매수 또는 매도")}
           value={side}
@@ -177,7 +180,7 @@ export default function TradeSheet({ loaderData, actionData }: Route.ComponentPr
 
         {actionData && !actionData.ok && <ErrorText>{t(actionData.error)}</ErrorText>}
 
-        <Form method="post" preventScrollReset>
+        <Form method="post" preventScrollReset className="mt-auto">
           <input type="hidden" name="intent" value="trade" />
           <input type="hidden" name="side" value={side} />
           <input type="hidden" name="qty" value={raw} />
