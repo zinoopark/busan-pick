@@ -177,8 +177,10 @@
 }
 
 @layer utilities {
-  /* 화면 전환: _app.tsx가 화면마다 붙인다 */
-  .animate-screen-in {
+  /* 화면 전환: _app.tsx가 화면마다 붙인다.
+     틀 자체가 아니라 그 안의 본문만 움직인다. 고정 요소(제목 줄 AppBar, 아래 고정 입력 줄 같은 .sticky)를 품은 틀을
+     움직이면 제목 줄이 6px 내려가고 반투명해져, 띠와 제목 줄 사이로 아래에 깔린 본문(앞 화면의 스크롤 위치)이 비친다. */
+  .animate-screen-in > :not(.sticky) {
     animation: bp-screen-in 260ms var(--ease-soft) both;
   }
   /* 하나씩 떠오르기(알림 띠, 시연 시트의 상태 상자) */
@@ -238,7 +240,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-screen-in,
+  .animate-screen-in > *,
   .animate-rise,
   .animate-pop,
   .animate-tab-pop,
