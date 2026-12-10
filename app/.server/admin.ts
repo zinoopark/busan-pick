@@ -1,10 +1,12 @@
-// 관리 화면(/admin): 방문 통계와 참가자별 상세 로그. ADMIN_TOKEN을 아는 사람만.
-// ADMIN_TOKEN이 없으면 화면 자체가 없다(404). 토큰은 Vercel 환경 변수와 .env.local에만 둔다.
+// 관리 화면(/admin): 방문 통계와 참가자별 상세 로그. 관리 비밀번호(ADMIN_TOKEN)를 아는 사람만.
+// ADMIN_TOKEN이 없으면 화면 자체가 없다(404). 값은 Vercel 환경 변수와 .env.local에만 둔다.
+// 틀린 비밀번호는 IP마다 1시간에 10번까지(rate_events의 admin_fail).
 import { createHash, timingSafeEqual } from "node:crypto";
-import { sql, type SQL } from "drizzle-orm";
+import { and, count, eq, gt, sql, type SQL } from "drizzle-orm";
 import { createCookie, data, redirect } from "react-router";
 
-import { getDb } from "./real/db";
+import { clientIp, ipHash } from "./limits";
+import { getDb, schema } from "./real/db";
 
 export { PERIODS } from "~/components/admin/periods";
 
@@ -23,7 +25,7 @@ function tokenDigest(token: string) {
 
 function adminToken(): string {
   const token = process.env.ADMIN_TOKEN;
-  if (!token || token.length < 16) throw data(null, { status: 404 });
+  if (!token || token.length < 8) throw data(null, { status: 404 });
   return token;
 }
 
@@ -39,9 +41,24 @@ export async function isAdmin(request: Request): Promise<boolean> {
   return value === expected;
 }
 
-/** 들어가기: 맞는 토큰이면 쿠키를 굽고 원래 주소로 */
-export async function adminLogin(token: string, to = "/admin") {
-  if (!tokenMatches(token)) return { ok: false as const, error: "토큰이 맞지 않아요." };
+const FAIL_LIMIT = 10;
+const FAIL_WINDOW_MIN = 60;
+
+/** 들어가기: 맞는 비밀번호면 쿠키를 굽고 원래 주소로. 틀리면 IP마다 세어 1시간에 10번 넘으면 막는다 */
+export async function adminLogin(request: Request, token: string, to = "/admin") {
+  const db = getDb();
+  const t = schema.rateEvents;
+  const ip = ipHash(clientIp(request));
+  const since = new Date(Date.now() - FAIL_WINDOW_MIN * 60_000);
+  const [row] = await db
+    .select({ n: count() })
+    .from(t)
+    .where(and(eq(t.kind, "admin_fail"), eq(t.ipHash, ip), gt(t.createdAt, since)));
+  if (Number(row?.n ?? 0) >= FAIL_LIMIT) return { ok: false as const, error: "여러 번 틀려서 잠시 막았어요. 1시간 뒤 다시 해 주세요." };
+  if (!tokenMatches(token)) {
+    await db.insert(t).values({ kind: "admin_fail", ipHash: ip, viewerId: null });
+    return { ok: false as const, error: "비밀번호가 맞지 않아요." };
+  }
   throw redirect(to, { headers: { "Set-Cookie": await adminCookie.serialize(tokenDigest(token)) } });
 }
 

@@ -124,7 +124,7 @@ export const rateEvents = pgTable(
   "rate_events",
   {
     id: serial("id").primaryKey(),
-    kind: text("kind").notNull(), // signup | reset | advance | topup
+    kind: text("kind").notNull(), // signup | reset | advance | topup | ai | admin_fail(관리 화면 비밀번호 틀림)
     ipHash: text("ip_hash").notNull(),
     viewerId: text("viewer_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

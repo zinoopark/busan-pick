@@ -40,7 +40,7 @@
 - `pnpm seed cutover` — 계약 셋으로 넘어갈 때 한 번: 모든 회차의 시연 진행과 예전 계약 기록(청약·배정·거래·배당)을 지운다(지갑·잔액은 그대로)
 - `pnpm usage [시간] [참가자 ID]` — 바깥 API 사용 보고(OpenAI 토큰, 카카오 호출, 솔라나 RPC·거래·수수료)를 제공자·주소·참가자별로. 참가자 ID를 주면 부름 하나하나
 - CI(`.github/workflows/ci.yml`): 푸시마다 typecheck·test:unit·i18n:check·gitleaks. 빨갛게 되면 고치고 다시 푸시
-- `/admin` — 관리 화면: 방문 통계(기간별 방문자·화면·가입·시연 진행·나라·기기·들어온 곳)와 참가자별 상세 기록(방문·거래·AI 한 줄 흐름). `ADMIN_TOKEN`(Vercel·.env.local)을 넣어 들어간다. 방문 기록은 root.tsx 미들웨어가 `page_views` 표에(`app/.server/visit-log.ts`, IP는 해시로만)
+- `/admin` — 관리 화면: 방문 통계(기간별 방문자·화면·가입·시연 진행·나라·기기·들어온 곳)와 참가자별 상세 기록(방문·거래·AI 한 줄 흐름). 관리 비밀번호 `ADMIN_TOKEN`(Vercel·.env.local)을 넣어 들어간다(틀린 시도는 IP당 1시간 10번까지). 방문 기록은 root.tsx 미들웨어가 `page_views` 표에(`app/.server/visit-log.ts`, IP는 해시로만)
 - `GET /api/health` — 공개 상태(DB·RPC·ops SOL·배포 커밋 `BUSANPICK_COMMIT`, deploy.sh가 넘김). CDN에 30초
 - `pnpm health` — 상태 점검: SOL·RPC·DB·멈춘 단계·카카오·프로덕션·공유 가게 값·Vercel 오류(최근 1시간)
 - `pnpm test`(SOL 안 씀) / `pnpm test:unit`(서버 단위 테스트만: LiteSVM·PGlite, 네트워크·.env.local 없이 약 20초) / `pnpm test:sol`(SOL 씀, 약 0.3) / `pnpm test:all` — docs/TESTING.md

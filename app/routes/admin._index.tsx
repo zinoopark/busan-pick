@@ -14,11 +14,6 @@ export function meta() {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
-  const token = url.searchParams.get("token");
-  if (token) {
-    const res = await adminLogin(token, "/admin");
-    if (!res.ok) return { authed: false as const, error: res.error };
-  }
   if (!(await isAdmin(request))) return { authed: false as const, error: null };
 
   const periodKey = PERIODS[url.searchParams.get("h") ?? ""] ? url.searchParams.get("h")! : "24";
@@ -36,7 +31,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   if (form.get("intent") === "logout") return adminLogout();
-  return adminLogin(String(form.get("token") ?? ""), "/admin");
+  return adminLogin(request, String(form.get("token") ?? ""), "/admin");
 }
 
 export default function Admin({ loaderData, actionData }: Route.ComponentProps) {
@@ -50,7 +45,7 @@ function Login({ error }: { error: string | null | undefined }) {
     <div className="flex min-h-dvh items-center justify-center bg-canvas p-6">
       <Form method="post" className="flex w-full max-w-sm flex-col gap-3 rounded-xl bg-background p-6 ring-1 ring-border">
         <h1 className="text-[18px] font-bold">부산픽 관리</h1>
-        <p className="text-[13px] text-muted-foreground">관리 토큰(ADMIN_TOKEN)을 넣어 주세요.</p>
+        <p className="text-[13px] text-muted-foreground">관리 비밀번호를 넣어 주세요.</p>
         <input
           name="token"
           type="password"
