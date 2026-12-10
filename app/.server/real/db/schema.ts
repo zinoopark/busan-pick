@@ -166,3 +166,33 @@ export const apiCalls = pgTable(
   },
   (t) => [index("api_calls_at_idx").on(t.at), index("api_calls_viewer_idx").on(t.viewerId)],
 );
+
+/**
+ * 방문 기록(app/.server/visit-log.ts): 화면 열기·화면 옮기기·버튼 동작·API 요청마다 한 줄. 보기: /admin
+ * IP는 해시로만(limits.ts와 같은 해시라 rate_events와 맞춰 볼 수 있다).
+ */
+export const pageViews = pgTable(
+  "page_views",
+  {
+    id: serial("id").primaryKey(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    viewerId: text("viewer_id"),
+    kind: text("kind").notNull(), // page(주소로 열기) | nav(앱 안에서 옮기기) | action(폼 보내기) | api
+    method: text("method").notNull(),
+    path: text("path").notNull(),
+    query: text("query"),
+    status: integer("status"),
+    ms: integer("ms"),
+    ipHash: text("ip_hash"),
+    country: text("country"),
+    city: text("city"),
+    device: text("device"), // mobile | desktop | bot
+    browser: text("browser"),
+    os: text("os"),
+    lang: text("lang"),
+    referrer: text("referrer"),
+    ua: text("ua"),
+    requestId: text("request_id"),
+  },
+  (t) => [index("page_views_at_idx").on(t.at), index("page_views_viewer_idx").on(t.viewerId)],
+);

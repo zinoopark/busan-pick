@@ -12,6 +12,7 @@ import {
 import { apiCtxFromRequest, runWithApiCtx } from "~/.server/api-log";
 import { getService } from "~/.server/service";
 import { readViewerId } from "~/.server/viewer";
+import { logVisit } from "~/.server/visit-log";
 import { BusyGuard } from "~/components/busy-guard";
 import { DemoBanner } from "~/components/demo-banner";
 import { PhoneFrame, type RootLoaderData } from "~/components/phone-frame";
@@ -31,12 +32,24 @@ export const links: Route.LinksFunction = () => [
 
 /**
  * 요청마다: 이 요청에서 부르는 바깥 API(OpenAI·카카오·솔라나)의 기록에 참가자와 주소를 붙이고(app/.server/api-log.ts),
- * 서버가 만드는 글(검색한 가게 이름 등)이 따를 언어를 알린다.
+ * 서버가 만드는 글(검색한 가게 이름 등)이 따를 언어를 알린다. 그리고 방문 기록을 한 줄 남긴다(app/.server/visit-log.ts, 보기: /admin).
  */
 export const middleware: Route.MiddlewareFunction[] = [
   async ({ request }, next) => {
     const viewerId = await readViewerId(request).catch(() => null);
-    return runWithApiCtx({ ...apiCtxFromRequest(request, viewerId), locale: localeFromRequest(request) }, next);
+    const t0 = performance.now();
+    let status: number | null = 500;
+    try {
+      const res = await runWithApiCtx({ ...apiCtxFromRequest(request, viewerId), locale: localeFromRequest(request) }, next);
+      status = res instanceof Response ? res.status : null;
+      return res;
+    } catch (e) {
+      // 던진 redirect·응답도 상태를 남긴다
+      if (e instanceof Response) status = e.status;
+      throw e;
+    } finally {
+      logVisit(request, viewerId, status, performance.now() - t0);
+    }
   },
 ];
 

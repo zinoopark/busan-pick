@@ -37,7 +37,7 @@ export function clientIp(request: Request): string {
   return real || fwd || "local";
 }
 
-function ipHash(ip: string): string {
+export function ipHash(ip: string): string {
   return createHash("sha256")
     .update(`${process.env.SESSION_SECRET ?? "busanpick"}:${ip}`)
     .digest("hex")
